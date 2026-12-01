@@ -762,6 +762,8 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
   .header-right>div:has(#select-empresa){order:5;flex:1 1 130px;min-width:0;}
   .empresa-select{max-width:none;width:100%;}
   body.cart-abierto .mobile-fab{display:none;}
+/* v37: el botón del carrito del celular solo tiene sentido en la pestaña Cotizador */
+body.hide-cart .mobile-fab{display:none !important;}
   .action-btns{padding-bottom:calc(12px + env(safe-area-inset-bottom));}
   .tab{flex:1 0 auto;}
   .lista-body{height:auto !important;overflow:visible;}
@@ -799,6 +801,8 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
   .main > div:last-child{z-index:320 !important;}
   .mobile-overlay{z-index:310 !important;}
 }
+/* v37: precio tipeado distinto al de lista (vale solo para ese agregado) — en todos los anchos */
+.precio-input.precio-modificado{border-color:var(--yellow) !important;box-shadow:0 0 0 1px var(--yellow) inset;color:var(--yellow);}
 /* v35: barra de avisos con botones (deshacer / recuperar) y resaltado de línea */
 .bm-barra{position:fixed;left:16px;bottom:18px;transform:translateY(140%);opacity:0;pointer-events:none;width:max-content;max-width:min(560px,calc(100% - 32px));
   background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:10px;
@@ -839,7 +843,7 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
 <header>
   <div class="logo">BM <span>GROUP</span> <small style="font-weight:400;font-size:11px;color:var(--muted);margin-left:4px;">COTIZADOR</small></div>
   <div class="header-right">
-    <button class="btn-admin" onclick="abrirAdmin()">
+    <button class="btn-admin" id="btn-precios" onclick="abrirAdmin()">
       <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
       Precios
       <span id="badge-count" class="badge-precios" style="display:none">0</span>
@@ -938,7 +942,7 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
         <div class="manual-grid">
           <input type="text" class="input-field" id="man-desc" placeholder="Descripción">
           <input type="number" class="input-field" id="man-precio" placeholder="Precio $">
-          <input type="number" class="input-field" id="man-cant" value="1" min="1">
+          <input type="number" class="input-field" id="man-cant" value="1" min="0" step="any">
           <button class="btn-add" onclick="agregarManual()">+ Añadir</button>
         </div>
       </div>
@@ -959,7 +963,8 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
           <option value="">Todos los vendedores</option>
         </select>
         <button class="btn-import-cli" onclick="importarClientes()" title="Importar lista (JSON/CSV)">📁 Importar</button>
-        <button class="btn-import-cli" onclick="exportarClientes()" title="Exportar como JSON">⬇ Exportar</button>
+        <button class="btn-import-cli" onclick="exportarClientesCSV()" title="Descargar la base de clientes para abrir en Excel">⬇ Excel</button>
+        <button class="btn-import-cli" onclick="exportarClientes()" title="Copia completa (JSON) para respaldo o para volver a importar">⬇ Respaldo</button>
         <button class="btn-nuevo-cliente" onclick="nuevoCliente()">+ Nuevo Cliente</button>
       </div>
       <div class="clientes-stats" id="cli-stats"></div>
@@ -1283,7 +1288,7 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
         <div class="paste-modal-title">📋 Pegar lista del cliente</div>
         <div class="paste-modal-subtitle" id="paste-subtitle">Pegá el listado del cliente y armamos la cotización en segundos</div>
       </div>
-      <button class="paste-modal-close" onclick="cerrarPegarLista()">✕</button>
+      <button class="paste-modal-close" onclick="intentarCerrarPegarLista()">✕</button>
     </div>
     <div class="paste-modal-body">
       <!-- PASO 1: Pegar texto -->
@@ -1307,7 +1312,7 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
     </div>
     <div class="paste-actions">
       <button class="paste-btn paste-btn-secondary" id="paste-btn-back" onclick="pasteVolver()" style="display:none">← Volver a editar</button>
-      <button class="paste-btn paste-btn-secondary" onclick="cerrarPegarLista()">Cancelar</button>
+      <button class="paste-btn paste-btn-secondary" onclick="intentarCerrarPegarLista()">Cerrar</button>
       <button class="paste-btn paste-btn-primary" id="paste-btn-procesar" onclick="procesarPegado()">Buscar coincidencias →</button>
       <button class="paste-btn paste-btn-primary" id="paste-btn-agregar" onclick="agregarSeleccion()" style="display:none">Agregar al presupuesto →</button>
     </div>
@@ -1318,7 +1323,7 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
 <div class="modal-overlay" id="modal-admin">
   <div class="modal">
     <div class="modal-header">
-      <div><div class="modal-title">⚡ Administrar Precios</div><div class="modal-subtitle">12960 artículos de 15 hojas · Guardados en este navegador</div></div>
+      <div><div class="modal-title">⚡ Administrar Precios</div><div class="modal-subtitle">Lo que cambies en esta lista vale hasta recargar · “Cargar Excel” guarda la lista nueva solo en ESTE navegador</div></div>
       <div style="display:flex;gap:8px;align-items:center">
         <button class="btn-cargar-excel" onclick="abrirXlsModal()" title="Subir Excel del proveedor para actualizar precios masivamente">
           <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1361,10 +1366,10 @@ mark.hl{background:rgba(245,158,11,.30);color:inherit;border-radius:2px;padding:
     <div class="admin-list-header"><div>Código / Hoja</div><div>Descripción</div><div>Precio ($)</div></div>
     <div class="modal-body" id="admin-body"></div>
     <div class="modal-footer">
-      <span class="save-notice">💾 Los cambios se guardan en tu navegador</span>
+      <span class="save-notice">⚠ Lo que tipees acá NO se guarda: vale hasta recargar. “Cargar Excel” guarda la lista solo en este navegador; para que la tengan todos los vendedores hay que publicar una versión nueva del cotizador.</span>
       <div style="display:flex;gap:8px">
         <button class="btn-clear-all" onclick="borrarTodosPrecios()">Borrar todos</button>
-        <button class="btn-save-all" onclick="guardarPrecios()">✓ Guardar y Cerrar</button>
+        <button class="btn-save-all" onclick="guardarPrecios()">✓ Aplicar y cerrar</button>
       </div>
     </div>
   </div>
@@ -1439,8 +1444,20 @@ function sesionVencida(){
 function doLogout(){
   if(!confirm('¿Cerrar sesión?'))return;
   if(_syncQueue.length&&!confirm('Hay '+_syncQueue.length+' cambio(s) que todavía no se subieron a la nube. Se van a subir la próxima vez que entres desde este navegador. ¿Cerrar sesión igual?'))return;
+  // v37: el presupuesto en pantalla queda guardado como borrador de este usuario (se recupera al volver
+  // a entrar) y la pantalla arranca vacía: el próximo usuario no reusa el número ya emitido
+  try{if(typeof _guardarBorradorYa==='function')_guardarBorradorYa();}catch(e){}
+  try{
+    carrito=[];nroPresupuesto=generarNro();nroEmpresa=null;nroCliente=null;_nroRenombrado=false;_cargada=null;
+    clienteSeleccionado=null;_clienteSoltado=null;
+    ['cliente-nombre','pago-cliente'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+    const de=document.getElementById('descuento');if(de)de.value=0;
+    const info=document.getElementById('cliente-loaded-info');if(info)info.classList.remove('show');
+    _setExtra({});mostrarNro();
+  }catch(e){}
   usuarioActivo=null;
   try{sessionStorage.removeItem('bm_session');}catch(e){}
+  try{actualizarTabla();}catch(e){}
   document.getElementById('login-user').value='';
   document.getElementById('login-pass').value='';
   document.getElementById('login-screen').classList.remove('hidden');
@@ -14560,11 +14577,17 @@ function monedaArticulo(a){
   const k=artKey(a);
   if(_monOverride[k])return _monOverride[k];
   if(MONEDA_HOJA[a.h])return MONEDA_HOJA[a.h];
-  if(a.h==='LISTA GRAL.')return (a.p>0&&a.p<1000)?'USD':'ARS';
+  if(a.h==='LISTA GRAL.'){
+    // v37: los abrasivos de LISTA GRAL. están SIEMPRE en pesos (había discos y lijas de $421 a $958
+    // que la regla "< 1000 = dólares" tomaba como USD). El resto sigue la regla de antes.
+    if(/^(NORTON|CARBURUNDUM|CLASSIC|ST[AÁ]NDARD)\b/i.test(String(a.d||'')))return 'ARS';
+    return (a.p>0&&a.p<1000)?'USD':'ARS';
+  }
   return 'ARS';
 }
 // Cada fila se muestra en la moneda del presupuesto; con $ / USD se puede ver en la otra
 var _verMoneda={};
+var _precioTipeado={};   // v37: {key:{v,ver}} precio escrito en una fila y todavía no agregado
 function verMonedaFila(btn,m){
   const fila=btn.closest('.fila');const k=fila.dataset.key;const a=artPorKey(k);if(!a)return;
   if(m!==monedaArticulo(a)&&!tcActual()){showToast('⚠ Falta el tipo de cambio. Tocá el dólar de arriba para cargarlo.','#f59e0b');return;}
@@ -14590,7 +14613,9 @@ function _hoyStr(){return new Date().toLocaleDateString('es-AR');}
 let tcManual=null;
 try{const t=JSON.parse(localStorage.getItem('bm_tc_manual')||'null');if(t&&t.fecha===_hoyStr()&&t.v>0)tcManual=Number(t.v);}catch(e){}
 function tcActual(){return tcManual||cotizacionUSD||0;}
-function tcFuente(){return tcManual?'cargado a mano':'divisa BNA venta';}
+// v37: de dónde salió el dólar automático ('divisa' o 'mayorista' si falló el divisa)
+var cotizacionFuente='divisa',cotizacionHora='';
+function tcFuente(){return tcManual?'cargado a mano':(cotizacionFuente==='mayorista'?'mayorista (respaldo)':'divisa BNA venta');}
 function convertir(v,de,a){
   v=Number(v)||0;if(!de||de===a)return v;
   const tc=tcActual();if(!tc)return null;
@@ -14598,24 +14623,39 @@ function convertir(v,de,a){
 }
 function configurarTC(){
   const actual=tcActual();
-  const r=prompt('Tipo de cambio para convertir dólares a pesos.\n\nAutomático: dólar divisa BNA venta'+(cotizacionUSD?' ($'+fmt(cotizacionUSD)+')':' (sin datos ahora)')+'.\nEscribí un valor para usarlo hoy, o dejalo vacío para volver al automático.',tcManual?String(tcManual).replace('.',','):'');
+  const r=prompt('Tipo de cambio para convertir dólares a pesos.\n\nAutomático: '+(cotizacionFuente==='mayorista'?'dólar MAYORISTA (respaldo: no respondió el divisa BNA)':'dólar divisa BNA venta')+(cotizacionUSD?' ($'+fmt(cotizacionUSD)+')':' (sin datos ahora)')+'.\nEscribí un valor para usarlo hoy, o dejalo vacío para volver al automático.',tcManual?String(tcManual).replace('.',','):'');
   if(r===null)return;
-  const v=parseFloat(String(r).replace(/\./g,'').replace(',','.'));
-  if(r.trim()===''||!(v>0)){tcManual=null;try{localStorage.removeItem('bm_tc_manual');}catch(e){}showToast('Tipo de cambio automático (divisa BNA)','#3b82f6');}
+  // v37: "1.607,50", "1607,5" y "1607.5" valen lo mismo (antes "1607.5" se leía como 16075)
+  const rs=String(r).trim().replace(/\s|\$/g,'');
+  const v=(rs.includes(',')||/^\d{1,3}(\.\d{3})+$/.test(rs))?parseFloat(rs.replace(/\./g,'').replace(',','.')):parseFloat(rs);
+  if(rs===''||!(v>0)){tcManual=null;try{localStorage.removeItem('bm_tc_manual');}catch(e){}showToast('Tipo de cambio automático ('+(cotizacionFuente==='mayorista'?'mayorista':'divisa BNA')+')','#3b82f6');}
   else{tcManual=v;try{localStorage.setItem('bm_tc_manual',JSON.stringify({v,fecha:_hoyStr()}));}catch(e){}showToast('Tipo de cambio fijado en $'+fmt(v)+' para hoy','#3b82f6');}
   actualizarChipTC();filtrar();actualizarTabla();
 }
 function actualizarChipTC(){
   const lab=document.querySelector('#dolar-chip .dolar-label');
-  if(lab)lab.textContent=tcManual?'💵 USD (manual)':'💵 USD Divisa BNA';
+  if(lab)lab.textContent=tcManual?'💵 USD (manual)':(cotizacionFuente==='mayorista'?'💵 USD Mayorista (respaldo)':'💵 USD Divisa BNA');
   const val=document.getElementById('dolar-val');
   if(val&&tcManual)val.textContent='$'+fmt(tcManual);
 }
 
 function esAdmin(){return !!(usuarioActivo&&usuarioActivo.admin);}
 function escHtml(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-function lineaTotal(it){return (Number(it.p)||0)*(Number(it.q)||0)*(1-(Number(it.dto)||0)/100);}
+// v37: cada renglón se redondea a centavos, así la suma de los renglones del PDF cierra con el total
+function lineaTotal(it){return _r2((Number(it.p)||0)*(Number(it.q)||0)*(1-(Number(it.dto)||0)/100));}
 function _r2(v){return Math.round((Number(v)||0)*100)/100;}
+// v37: precio unitario: hasta 4 decimales si es menor a 1 (un guante a USD 0,454 ya no queda en 0,45)
+function _rP(v){v=Number(v)||0;return Math.abs(v)<1?Math.round(v*10000)/10000:Math.round(v*100)/100;}
+// v37: cantidades (pueden tener decimales: kg, metros) sin restos de punto flotante, y mostradas con coma
+function _rQ(v){return Math.round((Number(v)||0)*1000)/1000;}
+function fqES(q){q=_rQ(q);return Number.isInteger(q)?String(q):q.toLocaleString('es-AR',{maximumFractionDigits:3});}
+function fmtP(n){n=Number(n)||0;return Math.abs(n)<1&&n!==0?n.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:4}):fmt(n);}
+// v37: subtotal → descuento → neto → IVA → total, todo en centavos
+function _totales(items,dp){
+  const sub=_r2(items.reduce((s,it)=>s+lineaTotal(it),0));
+  const dm=_r2(sub*((Number(dp)||0)/100)),neto=_r2(sub-dm),iva=_r2(neto*0.21);
+  return {sub,dm,neto,iva,total:_r2(neto+iva)};
+}
 function _precioVista(p){return p<1?Math.round(p*1000)/1000:Math.round(p*100)/100;}
 function _simb(m){return m==='USD'?'USD ':'$';}
 
@@ -14630,8 +14670,8 @@ function recalcCarrito(){
   carrito.forEach(it=>{
     _normItem(it,monedaActual);
     const v=convertir(it.pBase,it.mon,monedaActual);
-    if(v==null){it._sinTC=true;it.p=_r2(it.pBase);}
-    else{it._sinTC=false;it.p=_r2(v);}
+    if(v==null){it._sinTC=true;it.p=_rP(it.pBase);}
+    else{it._sinTC=false;it.p=_rP(v);}
   });
 }
 
@@ -14676,6 +14716,15 @@ function filaHTML(art,freq){
   let pVer=hasP?convertir(p,mon,ver):null;
   let sinTC=false;
   if(hasP&&pVer==null){ver=mon;pVer=p;sinTC=true;}
+  // v37: precio tipeado en esta fila que todavía no se agregó (se conserva si la lista se redibuja)
+  const tp=_precioTipeado[key];
+  let valorFila=hasP?_precioVista(pVer):'',claseMod='',tituloMod='';
+  if(tp){
+    let v=tp.v;
+    if(tp.ver!==ver){const c=convertir(tp.v,tp.ver,ver);if(c==null)ver=tp.ver;else v=_precioVista(c);}
+    valorFila=v;
+    if(hasP){claseMod=' precio-modificado';tituloMod=' title="Precio modificado: vale solo para este agregado"';}
+  }
   const discBadge=disc?'<span class="discontinued-badge" title="No figura en la lista de precios actual del distribuidor">DISC</span>':'';
   const n=freq[key]||0;
   const favBadge=n>0?`<span class="fav-badge" title="Cotizado ${n} ${n===1?'vez':'veces'}">★ ${n}</span>`:'';
@@ -14686,8 +14735,8 @@ function filaHTML(art,freq){
   return `<div class="fila${disc?' discontinued':''}" data-key="${escHtml(key)}">
       <div class="fila-meta"><span class="code-tag" title="${escHtml(art.c)}">${_resaltar(art.c)}</span><span class="hoja-badge">${escHtml(art.h)}</span>${discBadge}${favBadge}</div>
       <div class="desc-text">${_resaltar(art.d)}</div>
-      <div class="precio-cell"><div class="precio-line"><input type="number" class="precio-input${hasP?' tiene-precio':''}" data-ver="${ver}" value="${hasP?_precioVista(pVer):''}" placeholder="precio" step="any" oninput="onPrecioChange(this)" onkeydown="if(event.key==='Enter')this.closest('.fila').querySelector('.btn-add').click()">${sw}</div>${info}</div>
-      <div><input type="number" class="cant-input" value="1" min="1" onkeydown="if(event.key==='Enter')this.closest('.fila').querySelector('.btn-add').click()"></div>
+      <div class="precio-cell"><div class="precio-line"><input type="number" class="precio-input${(hasP||tp)?' tiene-precio':''}${claseMod}" data-ver="${ver}" value="${valorFila}"${tituloMod} placeholder="precio" step="any" oninput="onPrecioChange(this)" onkeydown="if(event.key==='Enter')this.closest('.fila').querySelector('.btn-add').click()">${sw}</div>${info}</div>
+      <div><input type="number" class="cant-input" value="1" min="0" step="any" onkeydown="if(event.key==='Enter')this.closest('.fila').querySelector('.btn-add').click()"></div>
       <div><button class="btn-add" onclick="agregarDesdeFila(this)">Añadir</button></div>
     </div>`;
 }
@@ -14736,10 +14785,16 @@ function toggleMasCotizados(){
 
 function onPrecioChange(input){
   const key=input.closest('.fila').dataset.key;const a=artPorKey(key);const val=parseFloat(input.value);
-  const ver=input.dataset.ver||monedaArticulo(a);
-  if(val>0){const nat=convertir(val,ver,monedaArticulo(a));precios[key]=nat==null?val:nat;input.classList.add('tiene-precio');}
-  else{delete precios[key];input.classList.remove('tiene-precio');}
-  actualizarBadge();
+  // v37: el precio tipeado vale SOLO para esta fila / este agregado. Antes se guardaba como
+  // si fuera el de lista y aparecía en el presupuesto del próximo cliente sin ninguna marca.
+  const lista=precios[key]>0?convertir(precios[key],monedaArticulo(a),input.dataset.ver||monedaArticulo(a)):null;
+  const modificado=val>0&&lista!=null&&Math.abs(_precioVista(lista)-val)>1e-9;
+  input.classList.toggle('tiene-precio',val>0);
+  input.classList.toggle('precio-modificado',modificado);
+  input.title=modificado?'Precio modificado: vale solo para este agregado (lista '+_simb(input.dataset.ver||monedaArticulo(a))+fmtP(lista)+')':'';
+  // se recuerda (solo en pantalla) para que no se pierda si la lista se redibuja antes de "Añadir"
+  if(val>0&&(modificado||lista==null))_precioTipeado[key]={v:val,ver:input.dataset.ver||monedaArticulo(a)};
+  else delete _precioTipeado[key];
 }
 
 function agregarDesdeFila(btn){
@@ -14748,20 +14803,26 @@ function agregarDesdeFila(btn){
   const art=artPorKey(key);
   const pi=fila.querySelector('.precio-input');
   const ci=fila.querySelector('.cant-input');
-  const p=parseFloat(pi.value);const q=parseInt(ci.value)||1;
+  const p=parseFloat(pi.value);const q=(v=>v>0?_rQ(v):1)(parseFloat(String(ci.value).replace(',','.')));
   if(!p||p<=0){showToast('⚠ Ingresá un precio válido','#f59e0b');pi.focus();return;}
   const monLista=monedaArticulo(art);
   const ver=pi.dataset.ver||monLista;
   // Si el precio no se tocó, usar el de lista completo (sin el redondeo de la vista) en su moneda original
   let pBase=p,mon=ver;
   const pVerFull=precios[key]>0?convertir(precios[key],monLista,ver):null;
+  let pMod=false;
   if(pVerFull!=null&&Math.abs(_precioVista(pVerFull)-p)<1e-9){pBase=precios[key];mon=monLista;}
+  else if(precios[key]>0)pMod=true;   // se agregó con un precio distinto al de lista
   if(mon!==monedaActual&&!tcActual()){showToast('⚠ Falta el tipo de cambio. Tocá el dólar de arriba para cargarlo.','#f59e0b');}
-  const r=_agregarAlCarrito({cod:art?art.c:'',desc:art?art.d:'',q,pBase,mon,costoBase:art&&art.p>0?art.p:null,costoMon:monLista,dto:0,nota:''});
+  const it={cod:art?art.c:'',desc:art?art.d:'',q,pBase,mon,costoBase:art&&art.p>0?art.p:null,costoMon:monLista,dto:0,nota:''};
+  if(pMod){it.pLista=precios[key];it.monLista=monLista;}
+  const r=_agregarAlCarrito(it);
   actualizarTabla();ci.value='1';
+  // la fila vuelve a mostrar el precio de lista
+  if(pMod&&pVerFull!=null){pi.value=_precioVista(pVerFull);pi.classList.remove('precio-modificado');pi.title='';delete _precioTipeado[key];}
   _resaltarLinea(r.idx);
   if(r.sumado)showToast(`✓ Ya estaba en el presupuesto: ahora son ${r.q}`,'#3b82f6');
-  else if(r.otroPrecio)showToast('✓ Agregado en una línea aparte (ya estaba con otro precio)','#3b82f6');
+  else if(r.otroPrecio)showToast('✓ Agregado en una línea aparte (ya estaba con otro precio o con otra nota)','#3b82f6');
   else showToast('✓ Agregado al presupuesto');
 }
 
@@ -14770,8 +14831,9 @@ function _esManual(it){return !it.cod||it.cod==='MANUAL'||it.cod==='(MANUAL)';}
 function _agregarAlCarrito(it){
   if(!_esManual(it)){
     const mismos=carrito.map((x,j)=>j).filter(j=>carrito[j].cod===it.cod&&carrito[j].desc===it.desc);
-    const j=mismos.find(j=>{const x=carrito[j];return x.mon===it.mon&&!(Number(x.dto)>0)&&Math.abs((Number(x.pBase)||0)-(Number(it.pBase)||0))<1e-9;});
-    if(j!==undefined){carrito[j].q=(Number(carrito[j].q)||0)+(Number(it.q)||1);return {sumado:true,idx:j,q:carrito[j].q};}
+    // v37: también tiene que coincidir la nota (no juntar el mismo botín en talles distintos)
+    const j=mismos.find(j=>{const x=carrito[j];return x.mon===it.mon&&!(Number(x.dto)>0)&&Math.abs((Number(x.pBase)||0)-(Number(it.pBase)||0))<1e-9&&String(x.nota||'')===String(it.nota||'');});
+    if(j!==undefined){carrito[j].q=_rQ((Number(carrito[j].q)||0)+(Number(it.q)||1));return {sumado:true,idx:j,q:fqES(carrito[j].q)};}
     carrito.push(it);return {sumado:false,otroPrecio:mismos.length>0,idx:carrito.length-1};
   }
   carrito.push(it);return {sumado:false,idx:carrito.length-1};
@@ -14787,7 +14849,7 @@ function _resaltarLinea(i){
 function agregarManual(){
   const desc=document.getElementById('man-desc').value.trim();
   const p=parseFloat(document.getElementById('man-precio').value);
-  const q=parseInt(document.getElementById('man-cant').value)||1;
+  const q=(v=>v>0?_rQ(v):1)(parseFloat(String(document.getElementById('man-cant').value).replace(',','.')));
   if(!desc){showToast('Ingresá una descripción','#ef4444');return;}
   if(!p||p<=0){showToast('Ingresá un precio válido','#ef4444');return;}
   carrito.push({cod:'MANUAL',desc,q,pBase:p,mon:monedaActual,dto:0,nota:''});actualizarTabla();
@@ -14796,8 +14858,9 @@ function agregarManual(){
 }
 
 // ─── CARRITO ──────────────────────────────────────────────
-function cambiarQ(i,val){carrito[i].q=Math.max(1,parseInt(val)||1);actualizarTabla();}
-function cambiarPrecio(i,val){const p=parseFloat(val);if(p>=0){carrito[i].pBase=p;carrito[i].mon=monedaActual;}actualizarTabla();}
+// v37: se aceptan cantidades con decimales (kg, metros)
+function cambiarQ(i,val){const v=parseFloat(String(val).replace(',','.'));carrito[i].q=v>0?_rQ(v):1;actualizarTabla();}
+function cambiarPrecio(i,val){const p=parseFloat(String(val).replace(',','.'));if(p>=0){carrito[i].pBase=p;carrito[i].mon=monedaActual;}actualizarTabla();}
 function cambiarDto(i,val){let d=parseFloat(String(val).replace(',','.'))||0;d=Math.min(100,Math.max(0,d));carrito[i].dto=d;actualizarTabla();}
 function cambiarNota(i,val){carrito[i].nota=val;guardarBorrador();}
 function toggleNota(i){carrito[i]._notaAbierta=!carrito[i]._notaAbierta;actualizarTabla();if(carrito[i]._notaAbierta){const e=document.getElementById('nota-'+i);if(e)e.focus();}}
@@ -14812,7 +14875,13 @@ function borrar(i){
 function limpiarCarrito(){
   if(!carrito.length&&!_val('cliente-nombre'))return;
   const antes=_snapshotBorrador();
-  carrito=[];nroPresupuesto=generarNro();nroEmpresa=null;_setExtra({});mostrarNro();actualizarTabla();
+  carrito=[];nroPresupuesto=generarNro();nroEmpresa=null;nroCliente=null;_nroRenombrado=false;_setExtra({});mostrarNro();
+  // v37: presupuesto nuevo = cliente, condición de pago y descuento vacíos (antes se arrastraban)
+  _soltarCliente();_clienteSoltado=null;   // presupuesto nuevo: no re-vincular al cliente anterior
+  document.getElementById('cliente-nombre').value='';
+  document.getElementById('pago-cliente').value='';
+  document.getElementById('descuento').value=0;
+  actualizarTabla();
   _borrarBorrador();
   if(antes.carrito.length)_mostrarBarra('Presupuesto vaciado ('+antes.carrito.length+' ítem'+(antes.carrito.length>1?'s':'')+')',[{t:'Deshacer',fn:()=>_aplicarSnapshot(antes)}],8000);
 }
@@ -14872,17 +14941,18 @@ function actualizarTabla(){
           <div class="ci-tools"><button type="button" onclick="toggleNota(${i})" title="Agregar o editar nota" class="${it.nota?'on':''}">📝</button><button type="button" class="del-btn" onclick="borrar(${i})" title="Quitar">✕</button></div></div>
         ${notaInput}
         <div class="ci-bot">
-          <input type="number" class="ci-q" value="${it.q}" min="1" onchange="cambiarQ(${i},this.value)" title="Cantidad">
+          <input type="number" class="ci-q" value="${it.q}" min="0" step="any" onchange="cambiarQ(${i},this.value)" title="Cantidad">
           <span class="ci-x">×</span>
-          <input type="number" class="ci-p precio-carrito-input" value="${it.p}" min="0" step="0.01" onchange="cambiarPrecio(${i},this.value)" title="Precio unitario en ${monedaActual}">
+          <input type="number" class="ci-p precio-carrito-input" value="${it.p}" min="0" step="any" onchange="cambiarPrecio(${i},this.value)" title="Precio unitario en ${monedaActual}">
           <input type="number" class="ci-dto" value="${it.dto||''}" min="0" max="100" step="0.5" placeholder="dto%" onchange="cambiarDto(${i},this.value)" title="Descuento de esta línea (%)">
           <span class="ci-sub">${S}${fmt(s)}</span>
         </div>
-        ${conv}${mg?`<div class="ci-extra">${mg}</div>`:''}
+        ${conv}${it.pLista>0?`<div class="ci-conv" style="color:var(--yellow)" title="Se agregó con un precio distinto al de lista">✎ precio modificado · lista ${_simb(it.monLista||it.mon)}${fmtP(it.pLista)}</div>`:''}${mg?`<div class="ci-extra">${mg}</div>`:''}
       </div>
     </div>`;
   }).join('');
-  const dm=sub*(dp/100),neto=sub-dm,iva=neto*0.21,total=neto+iva;
+  ({sub}=_totales(carrito,dp));
+  const {dm,neto,iva,total}=_totales(carrito,dp);
   document.getElementById('total-neto').textContent=S+fmt(sub);
   if(dp>0){document.getElementById('descuento-row').style.display='';document.getElementById('descuento-label').textContent=`Descuento (${dp}%)`;document.getElementById('descuento-monto').textContent='-'+S+fmt(dm);}
   else document.getElementById('descuento-row').style.display='none';
@@ -14913,7 +14983,7 @@ function actualizarTabla(){
   }
   if(stats){
     stats.style.display='';
-    const unidades=carrito.reduce((a,it)=>a+Number(it.q||0),0);
+    const unidades=fqES(_rQ(carrito.reduce((a,it)=>a+Number(it.q||0),0)));
     const promedio=sub/carrito.length;
     const max=carrito.reduce((m,it)=>(lineaTotal(it)>m.v?{v:lineaTotal(it),d:it.desc}:m),{v:0,d:'—'});
     document.getElementById('stat-items').textContent=carrito.length;
@@ -15033,29 +15103,77 @@ function mostrarNro(){
   }
 }
 
-// Pide el próximo número correlativo a la planilla (por empresa)
+// v37: cliente para el que se emitió el número actual. Si el vendedor cambia el cliente
+// después de sacar el PDF, se pide un número nuevo (antes salía el mismo número y en la
+// planilla pisaba la cotización del primer cliente: pasó con BM-00026 y BM-00040).
+let nroCliente=null;
+let _nroRenombrado=false;   // true: el vendedor dijo "es el mismo cliente" al cambiar el nombre
+// Nombre comparable: sin tildes, puntuación ni "S.A./SRL/SAS/SAU/SACI/Ltda."
+function _normCli(s){
+  return String(s||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
+    .replace(/[.,;:'"()\-_\/]/g,' ')
+    .replace(/\b(s ?a ?u|s ?a ?s|s ?r ?l|s ?a ?c ?i|s ?a|s ?h|ltda|limitada|sociedad anonima)\b/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
+// Mismo cliente si el nombre es igual, o si uno es el otro "completado" (ACME → ACME Planta 2)
+function _mismoCliente(a,b){
+  a=_normCli(a);b=_normCli(b);
+  if(!a||!b)return a===b;
+  return a===b||(a.length>=4&&b.startsWith(a+' '))||(b.length>=4&&a.startsWith(b+' '));
+}
+function _botonesPDF(trabajando){
+  document.querySelectorAll('.btn-pdf,.btn-picking').forEach(b=>{
+    if(trabajando){if(!b.dataset.txt)b.dataset.txt=b.innerHTML;b.innerHTML='⏳ Pidiendo número…';b.disabled=true;}
+    else{if(b.dataset.txt){b.innerHTML=b.dataset.txt;delete b.dataset.txt;}b.disabled=false;}
+  });
+}
+const _AVISO_BORRADOR='\n\nSi seguís, el PDF sale marcado como BORRADOR, sin número oficial. No lo mandes al cliente como presupuesto definitivo.';
+// Pide el próximo número correlativo a la planilla (por empresa). Devuelve false si el vendedor cancela.
 async function asegurarNroDefinitivo(){
   const emp=document.getElementById('select-empresa').value;
+  const cli=_val('cliente-nombre');
+  const antes={nro:nroPresupuesto,emp:nroEmpresa,cli:nroCliente};
+  const restaurar=()=>{nroPresupuesto=antes.nro;nroEmpresa=antes.emp;nroCliente=antes.cli;mostrarNro();};
+  const otroCliente=!!nroCliente&&!_mismoCliente(nroCliente,cli);
   if(!esNroProvisorio(nroPresupuesto)){
-    if(!nroEmpresa||nroEmpresa===emp)return true;
-    const nom=(DATOS_EMPRESAS[emp]||{}).nombre||emp;
-    if(!confirm('El presupuesto '+nroPresupuesto+' fue numerado para otra empresa.\n¿Asignarle un número nuevo de '+nom+'?'))return true;
+    const otraEmpresa=!!(nroEmpresa&&nroEmpresa!==emp);
+    if(!otraEmpresa&&!otroCliente){
+      // mismo cliente con el nombre escrito distinto (ACME → ACME Planta Norte): avisarle a la planilla que no es otro
+      if(nroCliente&&_normCli(nroCliente)!==_normCli(cli))_nroRenombrado=true;
+      return true;
+    }
+    if(otraEmpresa){
+      // "Cancelar" cancela de verdad (antes generaba igual con el número de la otra empresa)
+      if(!confirm('El presupuesto '+nroPresupuesto+' fue numerado para '+((DATOS_EMPRESAS[nroEmpresa]||{}).nombre||nroEmpresa)+'.\n\nPara no pisarlo, a éste se le da un número nuevo. ¿Seguir?'))return false;
+    }else{
+      // Cancelar / Esc = lo seguro: número nuevo (no se pisa la cotización del primer cliente)
+      const mismo=confirm('El presupuesto '+nroPresupuesto+' se emitió para "'+nroCliente+'".\nAhora el cliente dice "'+cli+'".\n\n¿Es el MISMO cliente con el nombre corregido?\n\n• Aceptar: sí, es el mismo → se mantiene el '+nroPresupuesto+' y se actualiza.\n• Cancelar: no, es otro cliente → se le da un número nuevo (el de "'+nroCliente+'" queda como estaba).');
+      if(mismo){nroCliente=cli;_nroRenombrado=true;return true;}
+    }
+    nroPresupuesto=generarNro();nroEmpresa=null;nroCliente=null;_nroRenombrado=false;mostrarNro();
+  }else if(otroCliente){
+    // número provisorio ya usado para otro cliente: se cambia, para no pisar ese borrador en el historial
+    nroPresupuesto=generarNro();nroCliente=null;mostrarNro();
   }
   if(!syncOn()||!usuarioActivo){
-    return confirm('No hay conexión con la nube para asignar el número correlativo.\n¿Generar igual con el número provisorio '+nroPresupuesto+'?');
+    if(confirm('No hay conexión con la planilla para darle número al presupuesto.'+_AVISO_BORRADOR)){nroCliente=cli;return true;}
+    restaurar();return false;
   }
+  _botonesPDF(true);
   try{
-    showToast('Asignando número de presupuesto…','#3b82f6');
+    // La planilla puede tardar hasta 30 s si otro vendedor está guardando: se espera un poco más
     const j=await Promise.race([
       syncCall('nextNro',{empresa:emp}),
-      new Promise((_,rej)=>setTimeout(()=>rej(new Error('tiempo de espera agotado')),20000))
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('tiempo de espera agotado')),35000))
     ]);
     if(!j||!j.nro)throw new Error('respuesta inválida');
-    nroPresupuesto=j.nro;nroEmpresa=emp;mostrarNro();
+    nroPresupuesto=j.nro;nroEmpresa=emp;nroCliente=cli;_nroRenombrado=false;mostrarNro();
     return true;
   }catch(e){
-    return confirm('No se pudo obtener el número correlativo ('+e.message+').\n¿Generar igual con el número provisorio '+nroPresupuesto+'?');
-  }
+    if(!usuarioActivo){restaurar();return false;} // se venció la sesión: primero hay que volver a entrar
+    if(confirm('La planilla no respondió y no se pudo conseguir el número del presupuesto.'+_AVISO_BORRADOR)){nroCliente=cli;return true;}
+    restaurar();return false;
+  }finally{_botonesPDF(false);}
 }
 
 // Busca el cliente de la base que coincide con el nombre escrito
@@ -15113,14 +15231,18 @@ function _datosPresupuestoActual(){
   const dp=parseFloat(document.getElementById('descuento').value)||0;
   const vd=parseInt(document.getElementById('validez-dias').value);
   recalcCarrito();
-  let sub=0;carrito.forEach(it=>sub+=lineaTotal(it));
-  const dm=sub*(dp/100),neto=sub-dm,iva=neto*0.21,total=neto+iva;
+  const {sub,dm,neto,iva,total}=_totales(carrito,dp);
   const huboConv=carrito.some(it=>it.mon&&it.mon!==monedaActual);
   return {
     nro:nroPresupuesto,fecha:new Date().toISOString(),
-    vendedorUser:usuarioActivo?usuarioActivo.user.toLowerCase():'',
-    vendedor:usuarioActivo?usuarioActivo.nombre:'',
-    vendedorData:_vendedorSeguro(usuarioActivo),
+    // el vendedor confirmó que es el mismo cliente con el nombre corregido: la planilla puede actualizarlo
+    mismoNumeroConfirmado:_nroRenombrado||undefined,
+    // v37: si se reabrió una cotización de otro vendedor (el admin), sigue siendo de ese vendedor
+    // y se actualiza su misma fila (antes quedaba duplicada a nombre del admin)
+    ...((_cargada&&_cargada.nro===nroPresupuesto&&_cargada.vendedorUser)
+      ?{vendedorUser:_cargada.vendedorUser,vendedor:_cargada.vendedor,vendedorData:_cargada.vendedorData}
+      :{vendedorUser:usuarioActivo?usuarioActivo.user.toLowerCase():'',vendedor:usuarioActivo?usuarioActivo.nombre:'',vendedorData:_vendedorSeguro(usuarioActivo)}),
+    ...((_cargada&&_cargada.nro===nroPresupuesto&&_cargada.key)?{_key:_cargada.key}:{}),
     cliente:cli,clienteData:_clienteParaPDF(cli),
     pago:_val('pago-cliente'),dp,empresa:document.getElementById('select-empresa').value,vd:isNaN(vd)?0:vd,
     moneda:monedaActual,entrega:_val('entrega-plazo'),lugarEntrega:_val('entrega-lugar'),obs:_val('obs-presupuesto'),
@@ -15151,7 +15273,7 @@ function _buildPDF(h,conPrecios){
   function miniHeader(){
     doc.setFillColor(...R);doc.rect(0,0,210,3,'F');
     logo(ML,7,13);
-    F('bold',8.5,B);T(titulo+' N° '+h.nro,ML+17,12);
+    F('bold',8.5,B);T(esNroProvisorio(h.nro)&&conPrecios?'BORRADOR · sin número oficial ('+h.nro+')':titulo+' N° '+h.nro,ML+17,12);
     F('normal',7.5,G);T(((h.clienteData&&h.clienteData.razon)||h.cliente||'').toUpperCase()+'  ·  continuación',ML+17,16);
     doc.setDrawColor(...BD);doc.setLineWidth(0.3);doc.line(ML,19.5,MR,19.5);
   }
@@ -15164,8 +15286,9 @@ function _buildPDF(h,conPrecios){
   F('bold',12,B);T(doc.splitTextToSize(emp.nombre,100)[0],xEmp,14);
   F('normal',7.5,G);
   T(emp.dir1,xEmp,18.5);T(emp.dir2,xEmp,22);T(emp.cuit,xEmp,25.5);
-  F('bold',15,R);T(titulo,MR,14.5,{align:'right'});
-  F('bold',11,B);T('N° '+h.nro,MR,20.5,{align:'right'});
+  const borrador=esNroProvisorio(h.nro);
+  F('bold',15,R);T(borrador&&conPrecios?'BORRADOR':titulo,MR,14.5,{align:'right'});
+  F('bold',11,B);T(borrador?'Sin número oficial ('+h.nro+')':'N° '+h.nro,MR,20.5,{align:'right'});
   F('normal',8,G);T('Fecha: '+fecha,MR,25,{align:'right'});
   if(vence)T('Válido hasta: '+vence,MR,29,{align:'right'});
   doc.setDrawColor(...R);doc.setLineWidth(0.5);doc.line(ML,32,MR,32);
@@ -15228,7 +15351,7 @@ function _buildPDF(h,conPrecios){
   }
 
   // ── Ítems
-  const fq=q=>(Number(q)%1===0?String(q):fmt(Number(q)));
+  const fq=q=>fqES(q);   // v37: hasta 3 decimales (0,125 kg ya no sale 0,13)
   const items=h.items||[];
   const hayDto=conPrecios&&items.some(it=>Number(it.dto)>0);
   const codDe=it=>(it.cod&&it.cod!=='MANUAL'&&it.cod!=='(MANUAL)')?it.cod:'';
@@ -15236,7 +15359,7 @@ function _buildPDF(h,conPrecios){
   let head,body,colStyles,alignHead;
   if(conPrecios){
     head=[['#','Código','Descripción','Cant.','Precio unit.'].concat(hayDto?['Dto.']:[]).concat(['Subtotal'])];
-    body=items.map((it,i)=>[i+1,codDe(it),descDe(it),fq(it.q),S+fmt(Number(it.p)||0)]
+    body=items.map((it,i)=>[i+1,codDe(it),descDe(it),fq(it.q),S+fmtP(Number(it.p)||0)]
       .concat(hayDto?[Number(it.dto)>0?fmt(Number(it.dto)).replace(/,00$/,'')+'%':'']:[])
       .concat([S+fmt(lineaTotal(it))]));
     colStyles={0:{cellWidth:9,halign:'center',textColor:G},1:{cellWidth:hayDto?23:26,fontSize:7.3},2:{},3:{cellWidth:12,halign:'center',fontStyle:'bold'},4:{cellWidth:24,halign:'right'}};
@@ -15305,7 +15428,7 @@ function _buildPDF(h,conPrecios){
     const need=10+(obsL.length?obsH+4:0)+(vend?12:0)+22;
     if(y+need>BOTTOM)y=nuevaPagina();
     doc.setFillColor(...LG);doc.roundedRect(ML,y,W,9,2,2,'F');
-    F('bold',9,B);T(`Total: ${(h.items||[]).reduce((s,it)=>s+Number(it.q||0),0)} unidades en ${(h.items||[]).length} líneas`,105,y+5.8,{align:'center'});
+    F('bold',9,B);T(`Total: ${fqES(_rQ((h.items||[]).reduce((s,it)=>s+Number(it.q||0),0)))} unidades en ${(h.items||[]).length} líneas`,105,y+5.8,{align:'center'});
     y+=13;
     if(obsL.length){
       doc.setFillColor(...LG);doc.roundedRect(ML,y,W,obsH,2,2,'F');
@@ -15332,6 +15455,18 @@ function _buildPDF(h,conPrecios){
       ?'Este presupuesto no constituye factura. Valores en '+monedaTxt+', IVA discriminado. '+empPie+'.'
       :'Documento interno. No incluye precios. '+empPie+'.',ML,PH-10);
     T('Página '+i+' de '+n,MR,PH-10,{align:'right'});
+    // v37: marca de agua si no tiene número oficial (antes salía igual que uno definitivo)
+    if(borrador){
+      try{
+        if(doc.GState)doc.setGState(new doc.GState({opacity:0.13}));
+        // centrado a mano sobre el texto girado (align+angle de jsPDF lo descentra y corta la "B")
+        const wm='BORRADOR - SIN NÚMERO',ang=35*Math.PI/180;
+        doc.setFont('helvetica','bold');doc.setFontSize(40);doc.setTextColor(229,31,31);
+        const tw=doc.getTextWidth(wm),th=40*0.3528*0.7;
+        doc.text(wm,105-(tw/2)*Math.cos(ang)+(th/2)*Math.sin(ang),148.5+(tw/2)*Math.sin(ang)+(th/2)*Math.cos(ang),{angle:35});
+        if(doc.GState)doc.setGState(new doc.GState({opacity:1}));
+      }catch(e){}
+    }
   }
   return doc;
 }
@@ -15351,10 +15486,12 @@ async function _generarDoc(conPrecios){
     const doc=_buildPDF(datos,conPrecios);
     if(!doc){showToast('Error al generar el PDF','#ef4444');return;}
     const archivo=cli.replace(/[^a-z0-9]/gi,'_').toUpperCase();
-    doc.save(`${conPrecios?'Presupuesto':'Picking'}_${datos.nro}_${archivo}.pdf`);
+    const esBorr=esNroProvisorio(datos.nro);
+    doc.save(`${conPrecios?(esBorr?'BORRADOR_Presupuesto':'Presupuesto'):'Picking'}_${datos.nro}_${archivo}.pdf`);
     guardarEnHistorial(datos);
     _marcarBorradorExportado();
-    showToast(conPrecios?`✓ Presupuesto ${datos.nro} generado`:'✓ Hoja de Picking generada');
+    if(conPrecios&&esBorr)showToast('⚠ Se generó como BORRADOR (sin número oficial). Volvé a generarlo cuando haya conexión.','#f59e0b');
+    else showToast(conPrecios?`✓ Presupuesto ${datos.nro} generado`:'✓ Hoja de Picking generada');
   }finally{_generandoPDF=false;}
 }
 async function generarPDF(){return _generarDoc(true);}
@@ -15413,11 +15550,11 @@ function renderHistorial(){
     const emp=DATOS_EMPRESAS[h.empresa]||DATOS_EMPRESAS.mitre;
     const E=escHtml,S=_simb(h.moneda==='USD'?'USD':'ARS'),N=v=>fmt(Number(v)||0);
     const items=Array.isArray(h.items)?h.items:[];
-    const itemsHTML=items.map(it=>`<tr><td style="font-family:monospace;font-size:11px;color:var(--muted)">${E(it.cod)}</td><td style="font-size:12px">${E(it.desc)}${Number(it.dto)>0?` <span style="color:var(--yellow);font-size:11px">(-${Number(it.dto)}%)</span>`:''}</td><td style="text-align:right;color:var(--muted);font-size:11px">${S}${N(it.p)}</td><td style="text-align:center;font-weight:600;font-size:12px">${E(it.q)}</td><td style="text-align:right;font-weight:600;font-size:12px">${S}${N(lineaTotal(it))}</td></tr>`).join('');
+    const itemsHTML=items.map(it=>`<tr><td style="font-family:monospace;font-size:11px;color:var(--muted)">${E(it.cod)}</td><td style="font-size:12px">${E(it.desc)}${Number(it.dto)>0?` <span style="color:var(--yellow);font-size:11px">(-${Number(it.dto)}%)</span>`:''}</td><td style="text-align:right;color:var(--muted);font-size:11px">${S}${fmtP(it.p)}</td><td style="text-align:center;font-weight:600;font-size:12px">${E(it.q)}</td><td style="text-align:right;font-weight:600;font-size:12px">${S}${N(lineaTotal(it))}</td></tr>`).join('');
     return `<div class="hist-card" id="hcard-${h._i}">
       <div class="hist-card-header" onclick="toggleHistCard(${h._i})">
         <div class="hist-meta">
-          <div class="hist-nro">${E(h.nro)} <span style="font-size:11px;font-weight:400;color:var(--muted);font-family:'Barlow',sans-serif">· ${E(emp.nombre.split('-')[0].trim())}</span></div>
+          <div class="hist-nro">${E(h.nro)}${esNroProvisorio(h.nro)?' <span title="Se generó sin número oficial" style="font-size:10px;font-weight:700;color:#000;background:var(--yellow);padding:1px 6px;border-radius:4px;font-family:inherit">BORRADOR</span>':''} <span style="font-size:11px;font-weight:400;color:var(--muted);font-family:'Barlow',sans-serif">· ${E(emp.nombre.split('-')[0].trim())}</span></div>
           <div class="hist-info">👤 ${E(h.cliente||'Sin nombre')}${h.vendedor?' · 🧑‍💼 '+E(h.vendedor):''} · 📅 ${fecha} · ${items.length} artículo${items.length!==1?'s':''}</div>
         </div>
         <div class="hist-total">${S}${N(h.total)}</div>
@@ -15451,18 +15588,27 @@ function histDuplicar(i){
   if(!h)return;
   if(!confirm(`¿Crear un nuevo presupuesto duplicando los ítems de ${h.nro} (${h.cliente})?`))return;
   carrito=h.items.map(it=>_normItem({...it},h.moneda||'ARS'));
-  nroPresupuesto=generarNro();nroEmpresa=null;
+  nroPresupuesto=generarNro();nroEmpresa=null;nroCliente=null;_nroRenombrado=false;
+  // v37: es para OTRO cliente: no se arrastran la condición de pago ni el descuento del anterior
+  _soltarCliente();_clienteSoltado=null;   // presupuesto nuevo: no re-vincular al cliente anterior
   document.getElementById('cliente-nombre').value='';
-  document.getElementById('pago-cliente').value=h.pago||'';
-  document.getElementById('descuento').value=h.dp||0;
+  document.getElementById('pago-cliente').value='';
+  document.getElementById('descuento').value=0;
   document.getElementById('select-empresa').value=h.empresa||'mitre';
-  document.getElementById('validez-dias').value=h.vd||15;_setExtra(h);
+  // lugar de entrega y observaciones eran del cliente anterior: no se copian (sí el plazo y la moneda)
+  document.getElementById('validez-dias').value=_vdDe(h);_setExtra({entrega:h.entrega,moneda:h.moneda});
   mostrarNro();
   actualizarTabla();actualizarInfoPantalla();
-  const tabs=document.querySelectorAll('.tab');tabs.forEach(t=>t.classList.remove('active'));tabs[0].classList.add('active');
-  ['tab-cotizador','tab-manual','tab-clientes','tab-historial'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=id==='tab-cotizador'?'':'none';});
+  irAlCotizador();
   document.getElementById('cliente-nombre').focus();
   showToast('✓ Duplicado — ingresá el nuevo cliente');
+}
+// v37: "Sin vencimiento" (0) se respeta; 15 solo si no hay dato
+function _vdDe(h){const v=h&&h.vd;return (v===0||v==='0'||Number(v)>0)?String(Number(v)):'15';}
+// v37: cambiar al cotizador como lo hace la pestaña (antes el presupuesto quedaba escondido)
+function irAlCotizador(){
+  const t=document.querySelector('.tab');
+  if(t&&typeof switchTab==='function')switchTab(t,'tab-cotizador');
 }
 
 function exportarHistorialCSV(){
@@ -15474,8 +15620,11 @@ function exportarHistorialCSV(){
   hist.forEach(h=>{
     const emp=(DATOS_EMPRESAS[h.empresa]||DATOS_EMPRESAS.mitre).nombre;
     const fecha=new Date(h.fecha).toLocaleString('es-AR');
-    (h.items||[]).forEach(it=>{
-      rows.push([h.nro,fecha,h.vendedor||'',h.cliente||'',emp,h.pago||'',h.moneda||'ARS',h.tc?num(h.tc):'',it.cod,it.desc,it.q,num(it.p),num(it.dto||0),num(lineaTotal(it)),num(h.dp||0),num(h.neto),num(h.iva),num(h.total)]);
+    // v37: neto, IVA y total solo en el PRIMER renglón de cada presupuesto (antes se repetían
+    // en todos y al sumar la columna TOTAL una cotización de 20 ítems contaba 20 veces)
+    (h.items||[]).forEach((it,k)=>{
+      const pri=k===0;
+      rows.push([h.nro,fecha,h.vendedor||'',h.cliente||'',emp,h.pago||'',h.moneda||'ARS',h.tc?num(h.tc):'',it.cod,it.desc,String(it.q).replace('.',','),String(_rP(it.p)).replace('.',','),num(it.dto||0),num(lineaTotal(it)),pri?num(h.dp||0):'',pri?num(h.neto):'',pri?num(h.iva):'',pri?num(h.total):'']);
     });
   });
   // BOM + CSV (Excel friendly), separador ;
@@ -15493,19 +15642,28 @@ function exportarHistorialCSV(){
 
 function toggleHistCard(i){document.getElementById('hcard-'+i).classList.toggle('open');}
 
+// v37: datos de la cotización reabierta (dueño y clave en la planilla), para guardarla sobre sí misma
+let _cargada=null;
 function histCargar(i){
   const h=cargarHistorial()[i];
   if(!confirm(`¿Cargar la cotización ${h.nro} de ${h.cliente}?`))return;
+  const dueno=syncHistId(h).split('|')[0];
+  _cargada={nro:h.nro,key:h._key||null,
+    vendedorUser:(usuarioActivo&&dueno&&dueno!==String(usuarioActivo.user).toLowerCase())?dueno:null,
+    vendedor:h.vendedor||'',vendedorData:h.vendedorData||null};
   carrito=h.items.map(it=>_normItem({...it},h.moneda||'ARS'));nroPresupuesto=h.nro;nroEmpresa=esNroProvisorio(h.nro)?null:(h.empresa||'mitre');
+  nroCliente=esNroProvisorio(h.nro)?null:(h.cliente||'');_nroRenombrado=false;
+  // v37: el cartel del cliente tiene que ser el de ESTA cotización, no el que estaba antes
+  const cliBase=(h.clienteData&&h.clienteData.id)?cargarClientes().find(c=>c.id===h.clienteData.id):null;
+  if(cliBase)aplicarClienteACotizador(cliBase);else _soltarCliente();
   document.getElementById('cliente-nombre').value=h.cliente||'';
   document.getElementById('pago-cliente').value=h.pago||'';
   document.getElementById('descuento').value=h.dp||0;
   document.getElementById('select-empresa').value=h.empresa||'mitre';
-  document.getElementById('validez-dias').value=h.vd||15;_setExtra(h);
+  document.getElementById('validez-dias').value=_vdDe(h);_setExtra(h);
   mostrarNro();
   actualizarTabla();actualizarInfoPantalla();
-  const tabs=document.querySelectorAll('.tab');tabs.forEach(t=>t.classList.remove('active'));tabs[0].classList.add('active');
-  ['tab-cotizador','tab-manual','tab-clientes','tab-historial'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=id==='tab-cotizador'?'':'none';});
+  irAlCotizador();
   showToast(`✓ Cotización ${h.nro} cargada`);
 }
 
@@ -15521,7 +15679,8 @@ function histBorrar(i){
 function borrarHistorial(){
   const yo=(usuarioActivo&&usuarioActivo.user.toLowerCase())||'';
   const hist=cargarHistorial();
-  const mios=hist.filter(h=>_syncAdmin||syncHistId(h).split('|')[0]===yo);
+  // v37: SOLO las propias, también para el administrador (antes el admin borraba las de todos)
+  const mios=hist.filter(h=>syncHistId(h).split('|')[0]===yo);
   if(!mios.length){showToast('No hay cotizaciones tuyas para borrar','#f59e0b');return;}
   if(!confirm('¿Borrar '+mios.length+' cotizaciones del historial'+(syncOn()?' (también de la nube)':'')+'?'))return;
   if(prompt('Para confirmar escribí BORRAR')!=='BORRAR')return;
@@ -15547,7 +15706,7 @@ async function fetchDolarBNA(){
     'https://dolarapi.com/v1/ambito/dolares/divisa',
     'https://dolarapi.com/v1/dolares/mayorista'
   ];
-  let data=null;
+  let data=null,fuente='divisa';
   for(const url of endpoints){
     try{
       const r=await fetch(url);
@@ -15557,9 +15716,11 @@ async function fetchDolarBNA(){
       if(Array.isArray(data)){
         data=data.find(x=>x.casa==='divisa'||x.casa==='nacion')||data[0];
       }
-      if(data&&data.venta!=null) break;
+      // v37: se recuerda de dónde salió (antes decía "Divisa BNA" aunque fuera el mayorista)
+      if(data&&data.venta!=null){fuente=url.includes('mayorista')?'mayorista':'divisa';break;}
     }catch(e){continue;}
   }
+  if(data&&data.venta!=null){cotizacionFuente=fuente;cotizacionHora=new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});}
   if(data&&data.venta!=null){
     const fmt=v=>`$${Number(v).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
     const compra=data.compra!=null?fmt(data.compra):'—';
@@ -15568,7 +15729,7 @@ async function fetchDolarBNA(){
     compraEl.textContent=`Compra: ${compra}`;
     ventaEl.textContent=`Venta: ${venta}`;
     chip.classList.remove('loading');
-    chip.title=`Dólar Divisa BNA — Actualizado ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}`;
+    chip.title=(cotizacionFuente==='mayorista'?'Dólar MAYORISTA (respaldo: no respondió el divisa BNA)':'Dólar Divisa BNA')+` — Actualizado ${cotizacionHora}`;
     const nuevoTC=Number(data.venta)||0;
     const cambio=nuevoTC!==cotizacionUSD;
     cotizacionUSD=nuevoTC;
@@ -15607,6 +15768,8 @@ function abrirPegarLista(){
   document.getElementById('paste-btn-procesar').style.display='';
   document.getElementById('paste-btn-agregar').style.display='none';
   document.getElementById('paste-btn-back').style.display='none';
+  document.getElementById('paste-subtitle').textContent='Pegá el listado del cliente y armamos la cotización en segundos';
+  _pasteParcial=false;
 }
 
 function cerrarPegarLista(){
@@ -15621,40 +15784,161 @@ function pasteVolver(){
   document.getElementById('paste-btn-back').style.display='none';
 }
 
-// Parsea una línea para extraer cantidad y descripción
-function parsearLineaPedido(linea){
-  let texto=linea.trim();
-  if(!texto)return null;
-  let cant=1;
-  // 1. Quitar bullets sin números: "- ", "• ", "* "
-  texto=texto.replace(/^[\s•\-\*]+\s*/,'').trim();
-  // 2. Patrones explícitos de cantidad (PRIMERO, antes de quitar numeración)
-  // "5x alicate" / "5 x alicate"
-  let m=texto.match(/^(\d+)\s*x\s+(.+)$/i);
-  if(m){cant=parseInt(m[1]);texto=m[2];}
-  else{
-    // "alicate x5" / "alicate (x5)"
-    m=texto.match(/^(.+?)\s+\(?x\s*(\d+)\)?\s*$/i);
-    if(m){cant=parseInt(m[2]);texto=m[1];}
-    else{
-      // "alicate 5un" / "alicate 5 unidades"
-      m=texto.match(/^(.+?)\s+(\d+)\s*(un|unid|unidades|u|pzas?|piezas?)\.?\s*$/i);
-      if(m){cant=parseInt(m[2]);texto=m[1];}
-      else{
-        // "1. descripción", "1) descripción", "1- descripción" → quitar numeración
-        m=texto.match(/^(\d+)\s*[\.\)\-:]\s*(.+)$/);
-        if(m){texto=m[2];} // numeración del listado, no cantidad
+// v37: lectura del renglón del pedido, reescrita.
+// Antes: "Bulón BSW 1/2 x 2" se leía como 2 bulones de 1/2 (se comía el largo) y
+// "3 alicate universal", "2.00 UN Extractor" o columnas pegadas de Excel quedaban con cantidad 1.
+// ─── v37: PEGAR LISTA — lectura del renglón del pedido ─────────────────────
+// Sin "lookbehind" en ninguna expresión: Safari/iPhone anteriores a iOS 16.4 no lo entienden
+// y la página entera no abriría.
+// Unidades de CONTEO (indican cantidad) y de MEDIDA (al principio son cantidad: "10 m de manguera";
+// al final suelen ser la presentación: "Látex 20 lts", "Cemento 50 kg" → no se toman como cantidad)
+const _UC='unidades|unidad|unids|unid|und|un|u|piezas|pieza|pzas|pza|pcs|pc|ea|pares|par|cajas|caja|cj|rollos|rollo|juegos|juego|jgos|jgo|bolsas|bolsa|packs|pack|set|paquetes|paquete|paq|bidones|bidón|bidon|baldes|balde|latas|lata|tubos|tubo|frascos|frasco|sobres|sobre|bobinas|bobina|barras|barra|tiras|tira|planchas|plancha|placas|placa|hojas|hoja|pallets|pallet|blisters|blister|kits|kit';
+const _UM='kilos|kilo|kgs|kg|metros|metro|mts|mt|m|litros|litro|lts|lt';
+const _UNID_CANT='(?:'+_UC+')';
+const _UNID='(?:'+_UC+'|'+_UM+')';
+const _RX_UNID_SOLA=new RegExp('^'+_UNID+'\\.?$','i');
+const _UNID_PIEZA=/^(piezas|pieza|pzas|pza|pcs|pc|unidades|unidad|unids|unid|und|un|u)$/i;
+const _RX_JUEGO=/\b(juego|jgo|set|kit|estuche|caja|blister|surtido)\b/i;
+function _numCant(s){
+  s=String(s).trim().replace(/\s+/g,'');
+  if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))return parseInt(s.replace(/\./g,''),10);           // 1.000 = mil (0.500 no)
+  if(/^[1-9]\d{0,2}(\.\d{3})+,\d+$/.test(s))return parseFloat(s.replace(/\./g,'').replace(',','.'));
+  if(/^\d+,\d+$/.test(s))return parseFloat(s.replace(',','.'));
+  const n=parseFloat(s);
+  return isFinite(n)?n:NaN;
+}
+function _tieneLetras(s){return /[a-záéíóúñü]/i.test(String(s||''));}
+// el número no puede "achicarse" para calzar (115x1.6 no es 11; 2,5 mm no es 2)
+const _NUM='([1-9]\\d{0,2}(?:\\.\\d{3})+|\\d+(?:[.,]\\d+)?)(?![.,]?\\d)';
+// número que NO es cantidad porque es una medida o un modelo: 8 mm, 500 ml, 12 V, 15W40, 3/4, 1-1/2, 1 1/2, 115x1.6, 1.1/2, 30%
+const _NO_ES_CANT='(?!\\s*(?:mm|cm|pulg|"|″|”|\'\'|°|%|ml|cc|grs|gr|g|v|a|w|kw|hp|amp|rpm|bar|psi|lbs|lb|mah|ah|nm|tpi)(?![a-z])|[\\/\\-]\\d|\\s*[x×*]\\s*\\d|[.,]\\d+\\s*\\/|\\s+\\d{1,2}\\s*\\/\\s*\\d{1,2}(?!\\d))';
+// cantidad al principio: con unidad pegada o separada ("200mts", "2.00 UN"), con separador ("5 x", "3 -", "2:"), o seguida de espacio
+const _RX_CANT_INICIO=new RegExp('^'+_NUM+_NO_ES_CANT+'(?:\\s*('+_UNID+')\\b\\.?\\s*|\\s*([x×:]|-(?=\\s))\\s*|\\s+)(?=\\S)(.*)$','i');
+const _RX_CANT_PAREN=new RegExp('^(.+?)\\s*\\(\\s*(?:[x×]\\s*(\\d+)\\s*(?:('+_UC+')\\.?)?|(\\d+)\\s*('+_UC+')\\.?)\\s*\\)\\s*$','i');
+const _RX_CANT_UNID_FIN=new RegExp('^(.+?)\\s+'+_NUM+'\\s*('+_UC+')\\b\\.?\\s*$','i');
+const _RX_CANT_X_FIN=new RegExp('^(.+?)\\s+[x×]\\s*'+_NUM+'\\s*(?:('+_UC+')\\b\\.?)?\\s*$','i');
+const _RX_CANT_SEP_FIN=new RegExp('^(.+?)\\s*(?:[:=]|\\s-\\s|\\bcant(?:idad)?\\.?:?)\\s*(\\d+)\\s*(?:('+_UC+')\\b\\.?)?\\s*$','i');
+const _RX_CANT_COLUMNA=new RegExp('^(.+?)\\s{2,}'+_NUM+'\\s*(?:('+_UC+')\\b\\.?)?\\s*$','i');
+// "x N" al final NO es cantidad si lo anterior es una medida sin unidad: "Bulón 1/2 x 2", "M10 x 30", "1 1/2\" x 3"
+const _RX_ANTES_ES_MEDIDA=/(?:^|[\s(])(?:M\d+(?:[.,]\d+)?|\d+(?:[.\-\s]\d+)?\/\d+\s*(?:"|″|”|''|pulg\.?)?)\s*$/i;
+// sufijos típicos de código pegados al número (6203 ZZ, 6204 2RS): ese número es un modelo, no cantidad
+const _RX_SUFIJO_COD=/^(zz|2rs|2rsh|rs|2z|z|ddu|llu|c3|nr)\b/i;
+// fechas: con año de 4 dígitos, mismo separador, sin pegarse a otra medida ("10/12/14" son medidas)
+function _sacarFechas(t){
+  return t.replace(/(^|[^\d\/\-.])(\d{1,2})([\/\-])(\d{1,2})\3((?:19|20)\d{2})(?![\d\/\-])/g,(m0,pre,d,s,mm)=>
+    (+d>=1&&+d<=31&&+mm>=1&&+mm<=12)?pre+' ':m0);
+}
+// Cantidad al FINAL del texto. Devuelve {cant,texto} o null.
+function _cantFinal(t){
+  let m;
+  if((m=t.match(_RX_CANT_PAREN))&&_tieneLetras(m[1])){
+    const u=m[3]||m[5]||'';
+    if(!(u&&_UNID_PIEZA.test(u)&&_RX_JUEGO.test(m[1])))return {cant:_numCant(m[2]||m[4]),texto:m[1]};
+  }
+  if((m=t.match(_RX_CANT_UNID_FIN))&&_tieneLetras(m[1])){
+    // "Juego de llaves 12 piezas": las piezas son del juego, no la cantidad pedida
+    if(!(_UNID_PIEZA.test(m[3])&&_RX_JUEGO.test(m[1])))return {cant:_numCant(m[2]),texto:m[1]};
+  }
+  // (tuercas, arandelas y similares no tienen largo: "Tuerca M12 x 100" son 100 tuercas)
+  if((m=t.match(_RX_CANT_X_FIN))&&_tieneLetras(m[1])&&(!_RX_ANTES_ES_MEDIDA.test(m[1])||/\b(tuercas?|arandelas?|grower|seguros?|chavetas?|remaches?|tarugos?)\b/i.test(m[1]))){
+    if(!(m[3]&&_UNID_PIEZA.test(m[3])&&_RX_JUEGO.test(m[1])))return {cant:_numCant(m[2]),texto:m[1]};
+  }
+  if((m=t.match(_RX_CANT_SEP_FIN))&&_tieneLetras(m[1])&&!/[\d\/]$/.test(m[1].trim()))return {cant:_numCant(m[2]),texto:m[1]};
+  if((m=t.match(_RX_CANT_COLUMNA))&&_tieneLetras(m[1]))return {cant:_numCant(m[2]),texto:m[1]};
+  return null;
+}
+// celda de Excel que es una cantidad: número corto (hasta 4 cifras, decimales o 1.000), con o sin unidad ("10 UN")
+const _RX_CELDA_CANT=new RegExp('^(\\d{1,4}(?:[.,]\\d+)?|[1-9]\\d{0,2}(?:\\.\\d{3})+(?:,\\d+)?)\\s*(?:'+_UNID+'\\.?)?$','i');
+const _RX_CELDA_TITULO=/^(item|ítem|nro|n°|nº|#|pos\.?|cod(igo)?\.?|código|art(iculo)?\.?)$/i;
+// opts (desde procesarPegado): {cols:{cant,desc,cod}} si se reconoció la fila de títulos del Excel
+function parsearLineaPedido(linea,opts){
+  opts=opts||{};
+  // (solo se recorta el final: un tabulador al principio es una columna vacía del Excel)
+  let texto=String(linea||'').replace(/ /g,' ').replace(/\s+$/,'');
+  if(!texto.trim())return null;
+  let cant=NaN,codCli='',nota='',cantCol0=false;
+  // A) Columnas pegadas desde Excel (separadas por tabulador)
+  if(texto.includes('\t')){
+    const raw=texto.split('\t').map(c=>c.trim());
+    const celCant=c=>{const m=String(c||'').match(_RX_CELDA_CANT);return m?_numCant(m[1]):NaN;};
+    const C=opts.cols;
+    if(C&&C.desc!=null&&raw[C.desc]){
+      texto=raw[C.desc];
+      if(C.cant!=null){const v=celCant(raw[C.cant]);if(v>0)cant=v;}
+      if(C.cod!=null&&raw[C.cod])codCli=raw[C.cod];
+    }else{
+      const cel=raw.filter(c=>c!=='');
+      // descripción: la celda con más letras (que no sea una unidad ni una cantidad con unidad)
+      let di=-1,dl=0;
+      cel.forEach((c,i)=>{if(_RX_UNID_SOLA.test(c)||_RX_CELDA_CANT.test(c))return;const l=(c.match(/[a-záéíóúñü]/gi)||[]).length;if(l>dl){dl=l;di=i;}});
+      if(di>=0){
+        let qi=-1;
+        // la cantidad que está justo antes de una celda de unidad ("24 | PAR"), a cualquier lado de la descripción
+        for(let i=1;i<cel.length;i++){if(i!==di&&_RX_UNID_SOLA.test(cel[i])&&i-1!==di&&celCant(cel[i-1])>0){qi=i-1;break;}}
+        // si no: a la derecha de la descripción, la última celda con número corto
+        if(qi<0){for(let i=cel.length-1;i>di;i--){if(celCant(cel[i])>0){qi=i;break;}}}
+        // si no hay nada a la derecha: la 1ª columna puede ser la cantidad o el n° de ítem (lo decide procesarPegado)
+        if(qi<0&&di>0&&celCant(cel[0])>0){qi=0;cantCol0=true;}
+        if(qi>=0)cant=celCant(cel[qi]);
+        // código del cliente: la celda más cercana a la descripción, preferentemente con números
+        const okCod=(c,i)=>i!==qi&&!_RX_UNID_SOLA.test(c)&&c.length<=25&&!(i===0&&/^\d{1,4}([.,]\d+)?$/.test(c))&&!_RX_CELDA_TITULO.test(c);
+        let ci=-1;
+        for(let i=di-1;i>=0;i--){if(okCod(cel[i],i)&&/\d/.test(cel[i])){ci=i;break;}}
+        if(ci<0){for(let i=di-1;i>=0;i--){if(okCod(cel[i],i)){ci=i;break;}}}
+        if(ci>=0)codCli=cel[ci];
+        // otras celdas a la derecha que no son cantidad ni unidad (modelo, medida: "Rodamiento | 6205 | 10")
+        // se suman a la descripción para buscar el artículo
+        const extra=cel.filter((c,i)=>i>di&&i!==qi&&!_RX_UNID_SOLA.test(c)&&!(celCant(c)>0&&i>qi&&qi>di)).filter(c=>!/^[\d.,]+$/.test(c)||c.length>=3);
+        texto=[cel[di]].concat(extra).join(' ');
       }
     }
   }
-  texto=texto.trim().replace(/[.,;:]+$/,'').trim();
-  return {linea, cant, query:texto};
+  texto=texto.trim();
+  // B) Viñetas
+  texto=texto.replace(/^[\s•·*]+/,'').replace(/^-\s+/,'').trim();
+  // C) Numeración del listado: "1. ", "1) ", "1: ", "1.-", "1.Texto" (no confunde "2.00 UN" ni "1.1/2")
+  let m=texto.match(/^\d{1,3}\s*[.):]\s+(?=\S)(.*)$/);
+  if(m&&_tieneLetras(m[1]))texto=m[1].trim();
+  else if((m=texto.match(/^\d{1,3}\s*(?:[.)]\s*-?|:)\s*(?=[a-záéíóúñü])(.*)$/i)))texto=m[1].trim();
+  // Fechas fuera ANTES de buscar la cantidad (un "20/11/2026" al principio no es cantidad).
+  // Los espacios dobles se mantienen: sirven para reconocer una columna de cantidad pegada desde un PDF.
+  texto=_sacarFechas(texto).trim();
+  // D) Talle → va a la nota (no sirve para buscar el artículo): "talle 42", "talla: 42", "T42", "T 9", "talle n° 40"
+  m=texto.match(/(^|[^a-z0-9áéíóúñü])(talles?|tallas?|t)\s*(?:n[°º]?\s*)?[:.]?\s*(\d{1,2}(?:[.,]5)?|xxxl|xxl|xl|xs|s|m|l)(?![a-z0-9áéíóúñü])/i);
+  if(m&&!(m[2].toLowerCase()==='t'&&/^[sml]$/i.test(m[3]))){
+    nota='Talle '+m[3].toUpperCase();
+    texto=(texto.slice(0,m.index)+m[1]+' '+texto.slice(m.index+m[0].length)).trim();
+  }
+  // E) Cantidad
+  if(isNaN(cant)){
+    m=texto.match(_RX_CANT_INICIO);
+    if(m&&!/^3m\b/i.test(texto)){
+      const unidad=m[2]||'',sep=m[3]||'';
+      const resto=m[4].trim();
+      const fin=_cantFinal(resto);
+      const restoOk=_tieneLetras(resto)||/^[A-Z0-9][A-Z0-9.\-]{2,}$/i.test(resto);   // "3 alicate" o "5 6761"
+      if(!unidad&&!/^[x×]/i.test(sep)&&fin){
+        // el número del principio no tenía unidad y al final hay una cantidad explícita ("608 rodamiento x 10",
+        // "3 - Guantes x 10"): manda la del final; el número inicial era un modelo o el n° de ítem
+        cant=fin.cant;texto=/^[-:]/.test(sep)?fin.texto:(m[1]+' '+fin.texto);
+      }else{
+        const marcado=!!(unidad||sep);
+        const corto=/^\d{1,3}$/.test(m[1])||/^[1-9]\d{0,2}(\.\d{3})+$/.test(m[1])||/[.,]\d/.test(m[1]);
+        if(restoOk&&(marcado||(corto&&!_RX_SUFIJO_COD.test(resto)))){cant=_numCant(m[1]);texto=resto;}
+      }
+    }
+    if(isNaN(cant)){const fin=_cantFinal(texto);if(fin){cant=fin.cant;texto=fin.texto;}}
+  }
+  // F) Limpiar separadores sueltos
+  texto=texto.replace(/\s+/g,' ').trim().replace(/^[\s.,;:\-]+|[\s.,;:\-]+$/g,'').replace(/\s+[x×]$/i,'').trim();
+  if(!(cant>0))cant=1;
+  return {linea, cant:_rQ(cant), query:texto, codCli, nota, cantCol0};
 }
 
 // Normaliza texto para matching (sin tildes, mayúsculas)
 function normalizar(s){
   return s.toUpperCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .normalize('NFD').replace(/[̀-ͯ]/g,'')
     .replace(/[""'']/g,'')
     .replace(/[\(\)\[\]]/g,' ')
     .replace(/\s+/g,' ').trim();
@@ -15676,53 +15960,170 @@ const SINONIMOS={
 
 function expandirTokens(texto){
   const tokens=normalizar(texto).split(/\s+/).filter(t=>t.length>=2);
-  // Reconocer medidas comunes: "1/2", "1.1/2", "115X1.6", "M10", "3/4"
   return tokens;
 }
 
-// Score: cuántos tokens del query están en el producto
-function scoreMatch(query, art){
-  const qNorm=normalizar(query);
-  const aNorm=normalizar(art.c+' '+art.d+' '+art.h);
-  const tokens=qNorm.split(/\s+/).filter(t=>t.length>=2);
-  if(tokens.length===0)return 0;
-  let score=0;
-  let mustMatch=true;
-  tokens.forEach(t=>{
-    if(aNorm.includes(t)){score+=2;}
-    else{
-      // Probar sinónimos
-      const sins=SINONIMOS[t]||[];
-      let foundSin=false;
-      for(const s of sins){if(aNorm.includes(s)){score+=1.5;foundSin=true;break;}}
-      // Tokens críticos (medidas) deben matchear
-      if(/^\d/.test(t)||/^M\d/.test(t)){
-        if(!aNorm.includes(t)&&!foundSin)mustMatch=false;
-      }
-    }
-  });
-  if(!mustMatch)score*=0.3; // penalizar fuerte si falta medida
-  // Bonus por código exacto
-  if(aNorm.includes(qNorm))score+=10;
-  return score;
+// ─── v37: PEGAR LISTA — búsqueda en el catálogo ─────────────────────────────
+// Medidas comparadas como palabra entera ("8" no encuentra "18" ni "6U"), escritas de la misma forma
+// en el pedido y en el catálogo: "115 x 1,6" = "115X1.6", "4 1/2" = "4-1/2", "1.1/2" = "1-1/2",
+// "1/2 pulg" = "1/2", "10.00mm" = "10mm". Se ignoran los "[001]" de renglón de Bremen y los "[10 unid]".
+const _UNI_MED='(?:MM|CM|M|KG|GR|G|LT|L|ML|CC|V|W|HP)';
+function _normMatch(s){
+  let t=String(s||'')
+    .replace(/\[\s*(?:caja\s*x\s*)?\d+\s*(?:u|un|uni|unid|unidades|pzs?|pzas?|piezas)\.?\s*\]/gi,' ')
+    .replace(/\[\d{2,3}\]/g,' ')
+    .replace(/^\s*\(\d+\s*u?\)\s*/i,' ')
+    .replace(/[ø∅Ø]/g,' ');
+  t=normalizar(t).replace(/[“”″"']/g,'');
+  return t
+    .replace(/\s*PULG(?:ADAS?)?\.?(?![A-Z])/g,' ')
+    .replace(/(\d),(\d{1,2})(?![\d,])/g,'$1.$2')
+    .replace(/(\d+)\.0{1,2}(?![0-9])/g,'$1')
+    .replace(/(\d)\s*[X×*]\s*(?=\d)/g,'$1X')
+    .replace(/(\d)\s+(\d{1,2}\/\d{1,2})(?![\d\/])/g,'$1-$2')
+    .replace(/(\d)\.(\d{1,2}\/\d{1,2})(?![\d\/])/g,'$1-$2')
+    .replace(/(\d)\s+(MM|CM|MTS|MT|M|KG|GRS|GR|G|LTS|LT|L|V|W|HP|CC|ML)(?![A-Z])/g,'$1$2')
+    .replace(/(\d)(MTS|MT)(?![A-Z])/g,'$1M').replace(/(\d)GRS(?![A-Z])/g,'$1GR').replace(/(\d)LTS(?![A-Z])/g,'$1LT')
+    .replace(/\s+/g,' ').trim();
 }
+const _aNormCache=new WeakMap();
+function _aNormArt(a){
+  let v=_aNormCache.get(a);
+  if(v===undefined){
+    v={t:_normMatch(a.c+' '+a.d+' '+a.h),c:normalizar(String(a.c||'')).replace(/[\s.\-\/]/g,'')};
+    _aNormCache.set(a,v);
+  }
+  return v;
+}
+const _escRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+// medida como palabra entera (sin lookbehind: el borde izquierdo se "come" un carácter, alcanza para test())
+function _rxMedida(t){
+  const frac=t.includes('/');
+  const izq=frac?'(?:^|[^0-9/.,\\-]|[A-Z]\\.)':'(?:^|[^0-9A-Z/.,\\-])';     // fracción: vale "ENC1/2" y "HEXAG.1/4"
+  const der='(?![0-9/])(?![.,]\\d)(?!-\\d)(?:(?![A-Z])|(?='+_UNI_MED+'(?![A-Z]))|(?=X\\d))';
+  return new RegExp(izq+_escRx(t)+der);
+}
+// sinónimos normalizados (sin tildes) y de una o varias palabras
+const _SINS=Object.keys(SINONIMOS).map(k=>({k:normalizar(k),v:SINONIMOS[k].map(normalizar)}));
+function _prepQuery(query){
+  const qNorm=_normMatch(query);
+  const tokens=[];
+  let resto=' '+qNorm+' ';
+  _SINS.filter(s=>s.k.includes(' ')).forEach(s=>{
+    if(resto.includes(' '+s.k+' ')){tokens.push({t:s.k,num:false,sins:s.v});resto=resto.replace(' '+s.k+' ',' ');}
+  });
+  resto.trim().split(/\s+/).map(t=>t.replace(/[.,;:]+$/,'')).filter(t=>t&&(t.length>=2||/\d/.test(t))).forEach(t=>{
+    const num=/\d/.test(t);
+    const k={t,num,sins:(_SINS.find(s=>s.k===t)||{v:[]}).v};
+    if(num){
+      k.rx=_rxMedida(t);
+      k.debil=/^\d$/.test(t);                                // un dígito suelto, sin unidad
+      const mu=t.match(new RegExp('^(\\d+(?:\\.\\d+)?)'+_UNI_MED+'$'));
+      if(mu){k.rxNum=_rxMedida(mu[1]);k.numCore=mu[1];}      // "8MM" también acepta "8 X 110MM" (más débil)
+    }else if(t.length>4&&/S$/.test(t)){
+      k.sing=/ES$/.test(t)&&t.length>5?[t.slice(0,-2),t.slice(0,-1)]:[t.slice(0,-1)];   // guantes → guante
+    }
+    tokens.push(k);
+  });
+  const nLetras=tokens.filter(k=>!k.num).length,nMedidas=tokens.filter(k=>k.num&&!k.debil).length;
+  return {qNorm,tokens,cq:qNorm.replace(/[\s.\-\/]/g,''),nLetras,nMedidas};
+}
+function _scorePrep(P,art){
+  if(!P.tokens.length)return {score:0,todas:false,codigo:false,aprox:false};
+  const A=_aNormArt(art);
+  let score=0,mustMatch=true,todas=true,aprox=false;
+  for(const k of P.tokens){
+    // (filtro rápido con includes antes de la expresión regular: 13.000 artículos por renglón)
+    if(A.t.includes(k.t)&&(!k.num||k.rx.test(A.t))){score+=2;continue;}
+    if(k.sing&&k.sing.some(s=>A.t.includes(s))){score+=2;continue;}
+    if(k.rxNum&&A.t.includes(k.numCore)&&k.rxNum.test(A.t)){score+=1.5;aprox=true;continue;}
+    let ok=false;
+    for(const s of k.sins){if(A.t.includes(s)){score+=1.5;ok=true;aprox=true;break;}}
+    if(!ok){todas=false;if(k.num)mustMatch=false;}            // una medida que no está: penaliza fuerte
+  }
+  if(!mustMatch)score*=0.3;
+  // Código: ignorando puntos, guiones, barras y espacios; solo códigos "de verdad" (con números).
+  // Una palabra suelta igual a un código corto numérico (7018 → juego de machos Bremen 7018) no alcanza:
+  // tiene que ser todo el pedido, o un código alfanumérico, o que lo demás también cierre.
+  let codigo=false;
+  if(A.c.length>=3&&/\d/.test(A.c)){
+    if(P.cq===A.c)codigo=true;
+    else if(P.tokens.some(k=>!/[.\-\/]/.test(k.t)&&k.t===A.c)){
+      if(/[A-Z]/.test(A.c)||(todas&&mustMatch&&P.tokens.length>1))codigo=true;
+      else score+=2;
+    }
+  }
+  if(codigo)score+=10;
+  else if(P.qNorm.length>=8&&mustMatch&&A.t.includes(P.qNorm))score+=6;
+  return {score,todas:todas&&mustMatch,codigo,aprox};
+}
+function scoreMatch(query, art){return _scorePrep(_prepQuery(query),art).score;}
+function _precioArt(a){return Number(precios[artKey(a)]||a.p)||0;}
 
 function buscarMejoresMatches(query, max=3){
-  const results=ARTICULOS.map(a=>({art:a,score:scoreMatch(query,a)}))
-    .filter(r=>r.score>=2)
-    .sort((a,b)=>b.score-a.score)
-    .slice(0,max);
-  return results;
+  const P=_prepQuery(query);
+  const results=[];
+  for(const a of ARTICULOS){
+    const d=_scorePrep(P,a);
+    if(d.score<2)continue;
+    // a igual puntaje, primero lo que tiene precio y no está descontinuado
+    results.push({art:a,score:d.score,todas:d.todas,codigo:d.codigo,aprox:d.aprox,nLetras:P.nLetras,nMedidas:P.nMedidas,orden:d.score-(_precioArt(a)>0?0:0.6)-(esDescontinuado(a)?0.4:0)});
+  }
+  return results.sort((a,b)=>b.orden-a.orden).slice(0,max);
+}
+// EXACTO solo si coincide el código (y no hay otro artículo con el mismo código), o si coinciden todas las
+// palabras y medidas del pedido (al menos 2 palabras, o 1 palabra + 1 medida) y la primera opción le gana a la segunda
+function _categoriaMatch(opciones){
+  const o=opciones[0];
+  if(!o)return 'none';
+  const empate=!!(opciones[1]&&opciones[1].score>=o.score);
+  if(o.codigo)return empate?'partial':'exact';
+  const suficiente=o.nLetras>=2||(o.nLetras>=1&&o.nMedidas>=1);
+  return (o.todas&&!o.aprox&&suficiente&&o.score>=4&&!empate)?'exact':'partial';
 }
 
 function procesarPegado(){
   const texto=document.getElementById('paste-textarea').value;
-  const lineas=texto.split('\n').map(l=>l.trim()).filter(l=>l.length>0);
+  // (solo se recorta el final: un tabulador al principio es una columna vacía del Excel)
+  let lineas=texto.split(/\r?\n/).map(l=>l.replace(/\s+$/,'')).filter(l=>l.trim().length>0);
   if(lineas.length===0){showToast('Pegá el listado del cliente primero','#ef4444');return;}
   pasteMatches=[];
+  // v37: renglón de títulos de un Excel (ÍTEM / CÓDIGO / DESCRIPCIÓN / CANTIDAD / UNIDAD): se saltea,
+  // y si viene en columnas se usa para saber cuál es la cantidad, la descripción y el código
+  // (títulos habituales de las planillas de las mineras: "Descripción del material", "Cant. pedida", "U. de medida"...)
+  const _RX_TIT=/^(item|ítem|it\.?|pos(icion|ición)?\.?|n[°ºo]?\.?( de)?( item| ítem)?|nro\.?|#|renglon|renglón|l[ií]nea|cod|código|codigo|cód|material|nro\.? material|sap|descrip|denominaci|detalle|articulo|artículo|producto|texto breve|cant|cantidad|solicitad|requerid|pedid|unidad|unid\.?|u\.? ?de ?medida|u\.?m\.?|um|precio|importe|total|marca|observ|nota|plazo|entrega|moneda)/i;
+  const _esTitulos=l=>{const c=l.split(/\t|\s{2,}/).map(x=>x.trim()).filter(Boolean);return c.length>=2&&c.every(x=>x.length<=40&&!/\d{2,}/.test(x)&&_RX_TIT.test(x));};
+  // numeración "1 - texto", "2 - texto"... (solo si casi todos los renglones la tienen y va creciendo;
+  // si no, puede ser cantidad). Se conservan los tabuladores del principio (columnas vacías del Excel).
+  const nGuion=lineas.map(l=>{const m=l.trim().match(/^(\d{1,3})\s*-\s+/);return m?+m[1]:null;}).filter(n=>n!=null);
+  if(nGuion.length>=2&&nGuion.length>=lineas.length*0.6&&nGuion.every((n,i)=>i===0||n>nGuion[i-1])){
+    lineas=lineas.map(l=>l.replace(/^(\s*)\d{1,3}\s*-\s+/,'$1'));
+  }
+  let cols=null;
+  const parsedAll=[];
   for(const linea of lineas){
-    const parsed=parsearLineaPedido(linea);
-    if(!parsed)continue;
+    if(_esTitulos(linea)){
+      if(linea.includes('\t')){
+        const c=linea.split('\t').map(x=>x.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
+        const ix=rx=>{const i=c.findIndex(x=>rx.test(x));return i<0?null:i;};
+        cols={cant:ix(/^(cant|solicitad|requerid|pedid)/),desc:ix(/^(descrip|denominaci|detalle|articulo|producto|texto breve|material$)/),cod:ix(/^(cod|nro\.? material|sap|material(?! .*desc))/)};
+        if(cols.cod!=null&&cols.cod===cols.desc)cols.cod=null;
+        if(cols.desc==null)cols=null;
+      }
+      continue;
+    }
+    const p=parsearLineaPedido(linea,{cols});
+    if(p)parsedAll.push(p);
+  }
+  // cantidad tomada de la 1ª columna: si los renglones van 1, 2, 3… (aunque falte alguno) era el número de ítem
+  const c0=parsedAll.filter(p=>p.cantCol0);
+  if(c0.length>=2){
+    const pares=c0.length-1;
+    const crece=c0.filter((p,i)=>i>0&&p.cant>c0[i-1].cant).length;
+    const seguidos=c0.filter((p,i)=>i>0&&p.cant===c0[i-1].cant+1).length;
+    if(crece===pares&&seguidos>=pares*0.5&&c0[0].cant<=2)c0.forEach(p=>{p.cant=1;});
+  }
+  for(const parsed of parsedAll){
     const opciones=buscarMejoresMatches(parsed.query,3);
     pasteMatches.push({
       ...parsed,
@@ -15731,7 +16132,8 @@ function procesarPegado(){
       manual:false,
       manualDesc:parsed.query,
       manualPrecio:0,
-      categoria: opciones.length===0?'none' : (opciones[0].score>=8?'exact':'partial')
+      precioOpc:0,
+      categoria:_categoriaMatch(opciones)
     });
   }
   renderMatches();
@@ -15767,23 +16169,33 @@ function renderMatches(){
           <div class="match-option-desc">${escHtml(a.d)}</div>
           <div class="match-option-meta"><span class="match-option-code">${escHtml(a.c)}</span> · <span>${escHtml(a.h)}</span> ${disc}</div>
         </div>
-        <div class="match-option-price">${_simb(monedaArticulo(a))}${fmt(Number(precios[artKey(a)]||a.p)||0)}</div>
+        <div class="match-option-price">${_precioArt(a)>0?_simb(monedaArticulo(a))+fmtP(_precioArt(a)):'<span style="color:var(--yellow)">sin precio</span>'}</div>
       </div>`;
     }).join('');
     const sinOpciones=m.opciones.length===0;
+    // v37: si la opción elegida no tiene precio, se pide acá mismo (antes se descartaba en silencio)
+    const elegida=(!m.manual&&m.elegidoIdx>=0&&m.opciones[m.elegidoIdx])?m.opciones[m.elegidoIdx].art:null;
+    const pidePrecio=elegida&&!(_precioArt(elegida)>0);
+    const extraInfo=[m.codCli?'Su código: '+escHtml(m.codCli):'',m.nota?escHtml(m.nota):''].filter(Boolean).join(' · ');
     const lineClass=m.manual?'use-manual':(m.categoria==='exact'?'exact-match':(m.categoria==='partial'?'partial-match':'none-found'));
     return `<div class="match-line ${lineClass}" id="match-${i}">
       <div class="match-line-header">
         <div class="match-line-pedido">
           <b>${i+1}.</b> ${escHtml(m.query)}
           <small>${escHtml(m.linea)}</small>
+          ${extraInfo?`<small style="color:var(--blue)">${extraInfo}</small>`:''}
         </div>
         <span class="match-status ${statusClass}">${statusLabel}</span>
-        <input type="number" class="match-cant" value="${m.cant}" min="1" onchange="cambiarCantMatch(${i},this.value)" title="Cantidad">
+        <input type="number" class="match-cant" value="${m.cant}" min="0" step="any" onchange="cambiarCantMatch(${i},this.value)" title="Cantidad">
       </div>
       <div class="match-options">
         ${sinOpciones?'<div style="font-size:11px;color:var(--muted);padding:8px 4px">No se encontraron coincidencias en el catálogo. Cargá manualmente abajo o quitá esta línea.</div>':opcionesHTML}
       </div>
+      ${pidePrecio?`<div style="display:flex;align-items:center;gap:8px;margin-top:6px;padding:7px 10px;border-radius:6px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);font-size:12px">
+        <span style="color:var(--yellow);font-weight:700">⚠ Sin precio de lista</span>
+        <span style="color:var(--muted)">Precio en ${monedaActual==='USD'?'USD':'$'}:</span>
+        <input type="number" class="match-manual-input" style="max-width:130px" min="0" step="any" value="${m.precioOpc||''}" placeholder="precio" oninput="cambiarPrecioOpc(${i},this.value)">
+      </div>`:''}
       <div style="text-align:right;margin-top:6px">
         <button class="match-toggle-manual" onclick="toggleManual(${i})">${m.manual?'← Usar match del catálogo':'✏ Cargar como manual'}</button>
         <button class="match-toggle-manual" style="color:#ef4444" onclick="quitarMatch(${i})">🗑 Quitar línea</button>
@@ -15799,10 +16211,7 @@ function renderMatches(){
 
 function actualizarProgress(){
   const total=pasteMatches.length;
-  const listos=pasteMatches.filter(m=>{
-    if(m.manual)return m.manualDesc&&m.manualPrecio>0;
-    return m.elegidoIdx>=0&&m.opciones[m.elegidoIdx];
-  }).length;
+  const listos=pasteMatches.filter(_matchListo).length;
   const sinListo=total-listos;
   document.getElementById('paste-progress').innerHTML=
     `<b>${listos} de ${total}</b> ítems listos para agregar` +
@@ -15810,16 +16219,25 @@ function actualizarProgress(){
 }
 
 function elegirMatch(i, oi){
+  if(pasteMatches[i].elegidoIdx!==oi)pasteMatches[i].precioOpc=0;   // el precio escrito era para la otra opción
   pasteMatches[i].elegidoIdx=oi;
   pasteMatches[i].manual=false;
   renderMatches();
 }
 
 function cambiarCantMatch(i, val){
-  const v=Math.max(1,parseInt(val)||1);
-  pasteMatches[i].cant=v;
+  const v=parseFloat(String(val).replace(',','.'));
+  pasteMatches[i].cant=v>0?_rQ(v):1;
   actualizarProgress();
 }
+// v37: un renglón está listo solo si va a entrar de verdad al presupuesto (con precio)
+function _matchListo(m){
+  if(m.manual)return !!(m.manualDesc&&m.manualPrecio>0);
+  const o=m.elegidoIdx>=0&&m.opciones[m.elegidoIdx];
+  if(!o)return false;
+  return _precioArt(o.art)>0||m.precioOpc>0;
+}
+function cambiarPrecioOpc(i,v){pasteMatches[i].precioOpc=parseFloat(String(v).replace(',','.'))||0;actualizarProgress();}
 
 function toggleManual(i){
   pasteMatches[i].manual=!pasteMatches[i].manual;
@@ -15834,42 +16252,55 @@ function quitarMatch(i){
   renderMatches();
 }
 
+// v37: lo que no se puede agregar NO se descarta en silencio: la ventana queda abierta
+// mostrando solo esos renglones, para completarlos o quitarlos a conciencia.
 function agregarSeleccion(){
   let agregados=0;
-  let omitidos=0;
+  const pendientes=[];
   for(const m of pasteMatches){
+    const notaM=[m.codCli?'Su código: '+m.codCli:'',m.nota||''].filter(Boolean).join(' · ');
+    if(!_matchListo(m)){pendientes.push(m);continue;}
     if(m.manual){
-      if(m.manualDesc&&m.manualPrecio>0){
-        carrito.push({cod:'(MANUAL)',desc:m.manualDesc,q:m.cant,pBase:m.manualPrecio,mon:monedaActual,dto:0,nota:''});
-        agregados++;
-      }else{omitidos++;}
-    }else if(m.elegidoIdx>=0 && m.opciones[m.elegidoIdx]){
+      _agregarAlCarrito({cod:'(MANUAL)',desc:m.manualDesc,q:m.cant,pBase:m.manualPrecio,mon:monedaActual,dto:0,nota:notaM});
+    }else{
       const a=m.opciones[m.elegidoIdx].art;
-      const key=artKey(a);
-      const p=precios[key]||a.p||0;
-      if(p>0){
-        _agregarAlCarrito({cod:a.c,desc:a.d,q:m.cant,pBase:p,mon:monedaArticulo(a),costoBase:a.p>0?a.p:null,costoMon:monedaArticulo(a),dto:0,nota:''});
-        agregados++;
-      }else{omitidos++;}
-    }else{omitidos++;}
+      const p=_precioArt(a);
+      if(p>0)_agregarAlCarrito({cod:a.c,desc:a.d,q:m.cant,pBase:p,mon:monedaArticulo(a),costoBase:a.p>0?a.p:null,costoMon:monedaArticulo(a),dto:0,nota:notaM});
+      else _agregarAlCarrito({cod:a.c,desc:a.d,q:m.cant,pBase:m.precioOpc,mon:monedaActual,costoBase:null,costoMon:monedaActual,dto:0,nota:notaM});
+    }
+    agregados++;
   }
   actualizarTabla();
-  cerrarPegarLista();
-  if(omitidos>0){
-    showToast(`✓ ${agregados} ítems agregados · ${omitidos} omitidos (sin precio o sin selección)`,'#a855f7');
-  }else{
-    showToast(`✓ ${agregados} ítems agregados al presupuesto`,'#22c55e');
+  if(pendientes.length){
+    pasteMatches=pendientes;
+    // en el texto quedan SOLO los pendientes: si vuelve a editar y buscar, no se duplican los ya agregados
+    document.getElementById('paste-textarea').value=pendientes.map(m=>m.linea||m.query).join('\n');
+    _pasteParcial=true;
+    renderMatches();
+    document.getElementById('paste-subtitle').textContent=pendientes.length>1
+      ?`Quedan ${pendientes.length} renglones sin agregar: completá el precio, elegí otra opción o quitalos`
+      :'Queda 1 renglón sin agregar: completá el precio, elegí otra opción o quitalo';
+    showToast(`✓ ${agregados} agregados · faltan ${pendientes.length}: revisalos antes de cerrar`,'#f59e0b');
+    return;
   }
+  _pasteParcial=false;
+  cerrarPegarLista();
+  showToast(`✓ ${agregados} ítems agregados al presupuesto`,'#22c55e');
 }
 
-// Cerrar con Esc
+// v37: Esc, ✕ y Cancelar preguntan si quedan renglones sin agregar (lo ya agregado no se deshace)
+let _pasteParcial=false;
+function intentarCerrarPegarLista(){
+  const enRevision=document.getElementById('paste-step-2').classList.contains('active')&&pasteMatches.length;
+  if((enRevision||_pasteParcial)&&pasteMatches.length&&
+     !confirm('Hay '+pasteMatches.length+' renglón(es) sin agregar al presupuesto.\n(Lo que ya agregaste queda.)\n\n¿Cerrar igual?'))return;
+  _pasteParcial=false;
+  cerrarPegarLista();
+}
 document.addEventListener('keydown',function(e){
   if(e.key==='Escape'){
     const modal=document.getElementById('paste-modal');
-    if(modal&&modal.classList.contains('open')){
-      e.preventDefault();
-      cerrarPegarLista();
-    }
+    if(modal&&modal.classList.contains('open')){e.preventDefault();intentarCerrarPegarLista();}
   }
 });
 
@@ -16129,17 +16560,20 @@ function usarClienteEnCotizador(id){
   const cli=cargarClientes().find(c=>c.id===id);
   if(!cli)return;
   aplicarClienteACotizador(cli);
-  // Cambiar a tab cotizador
-  const tabs=document.querySelectorAll('.tab');tabs.forEach(t=>t.classList.remove('active'));tabs[0].classList.add('active');
-  ['tab-cotizador','tab-manual','tab-clientes','tab-historial'].forEach(id=>document.getElementById(id).style.display=id==='tab-cotizador'?'':'none');
+  irAlCotizador();
   showToast(`✓ Cliente "${cli.razon.split(' ').slice(0,3).join(' ')}" cargado`,'#3b82f6');
 }
 
+// v37: al elegir un cliente se usan SUS condiciones; si no tiene cargadas, quedan vacías
+// (antes quedaban las del cliente anterior: descuento y condición de pago "arrastrados")
 function aplicarClienteACotizador(cli){
-  clienteSeleccionado=cli;
+  clienteSeleccionado=cli;_clienteSoltado=null;
   document.getElementById('cliente-nombre').value=cli.razon;
-  if(cli.pago)document.getElementById('pago-cliente').value=cli.pago;
-  if(cli.descuento>0){document.getElementById('descuento').value=cli.descuento;actualizarTabla();}
+  const pagoAnt=document.getElementById('pago-cliente').value, dpAnt=document.getElementById('descuento').value;
+  document.getElementById('pago-cliente').value=cli.pago||'';
+  document.getElementById('descuento').value=(parseFloat(cli.descuento)>0)?parseFloat(cli.descuento):0;
+  if(document.getElementById('descuento').value!==dpAnt)actualizarTabla();
+  if(typeof guardarBorrador==='function'&&document.getElementById('pago-cliente').value!==pagoAnt)guardarBorrador();
   if(cli.empresa)document.getElementById('select-empresa').value=cli.empresa;
   if(typeof actualizarInfoPantalla==='function')actualizarInfoPantalla();
   // Cartel compacto: solo lo esencial
@@ -16152,6 +16586,22 @@ function aplicarClienteACotizador(cli){
   info.classList.add('show');
 }
 
+// v37: deja de estar elegido el cliente de la base.
+// limpiar=true: además, si el descuento y la condición de pago eran los que puso ese cliente
+// (no los tocó el vendedor), se limpian para no pasárselos al siguiente. Solo se usa cuando el
+// campo Cliente queda VACÍO: corregir o completar el nombre NO borra las condiciones.
+let _clienteSoltado=null;
+function _soltarCliente(limpiar){
+  const c=clienteSeleccionado;clienteSeleccionado=null;
+  if(c)_clienteSoltado=c;
+  const info=document.getElementById('cliente-loaded-info');if(info)info.classList.remove('show');
+  if(!c||!limpiar)return;
+  const pe=document.getElementById('pago-cliente'),de=document.getElementById('descuento');
+  let cambio=false;
+  if(c.pago&&pe&&pe.value===c.pago){pe.value='';cambio=true;}
+  if(parseFloat(c.descuento)>0&&de&&parseFloat(de.value)===parseFloat(c.descuento)){de.value=0;cambio=true;}
+  if(cambio&&typeof actualizarTabla==='function')actualizarTabla();
+}
 function quitarClienteSeleccionado(){
   clienteSeleccionado=null;
   document.getElementById('cliente-nombre').value='';
@@ -16167,9 +16617,19 @@ function onClienteInput(){
   const q=document.getElementById('cliente-nombre').value.toLowerCase().trim();
   const sug=document.getElementById('cliente-suggestions');
   const info=document.getElementById('cliente-loaded-info');
-  if(clienteSeleccionado && q!==clienteSeleccionado.razon.toLowerCase()){
-    clienteSeleccionado=null;
-    info.classList.remove('show');
+  const coincide=c=>!!c&&(q===String(c.razon||'').toLowerCase().trim()||(!!c.fantasia&&q===String(c.fantasia).toLowerCase().trim()));
+  // v37: editar el nombre solo desvincula (como en v36); si el campo queda vacío, también se
+  // limpian las condiciones que había puesto ese cliente
+  if(clienteSeleccionado && !coincide(clienteSeleccionado)){
+    _soltarCliente(!q);
+    if(!q)_clienteSoltado=null;
+  }else if(!q&&_clienteSoltado){
+    // ya se había desvinculado al editar y ahora borró todo el nombre: se limpian sus condiciones
+    clienteSeleccionado=_clienteSoltado;_soltarCliente(true);_clienteSoltado=null;
+  }
+  // si vuelve a escribir exactamente el nombre del cliente que estaba elegido, se re-vincula
+  if(!clienteSeleccionado&&_clienteSoltado&&coincide(_clienteSoltado)){
+    clienteSeleccionado=_clienteSoltado;if(info)info.classList.add('show');
   }
   if(!q){sug.classList.remove('open');return;}
   const arr=cargarClientes();
@@ -16211,6 +16671,48 @@ function abrirNuevoConNombre(nombre){
   document.getElementById('cli-razon').value=document.getElementById('cliente-nombre').value;
 }
 
+// v37: lector de CSV que respeta comillas y detecta ; o , como separador
+function _parsearCSV(text){
+  const primera=(text.split(/\r?\n/)[0]||'');
+  const sep=(primera.split(';').length>=primera.split(',').length)?';':',';
+  const filas=[];let fila=[],campo='',enComillas=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(enComillas){
+      if(ch==='"'){if(text[i+1]==='"'){campo+='"';i++;}else enComillas=false;}
+      else campo+=ch;
+    }else if(ch==='"')enComillas=true;
+    else if(ch===sep){fila.push(campo);campo='';}
+    else if(ch==='\n'||ch==='\r'){
+      if(ch==='\r'&&text[i+1]==='\n')i++;
+      fila.push(campo);filas.push(fila);fila=[];campo='';
+    }else campo+=ch;
+  }
+  if(campo!==''||fila.length){fila.push(campo);filas.push(fila);}
+  return filas.filter(r=>r.some(c=>String(c).trim()!==''));
+}
+// v37: exportar clientes en un CSV que Excel abre (con ; y tildes bien)
+function exportarClientesCSV(){
+  const arr=cargarClientes();
+  if(arr.length===0){showToast('No hay clientes para exportar','#f59e0b');return;}
+  const cols=[['Razón social','razon'],['Fantasía','fantasia'],['CUIT','cuit'],['IVA','iva'],['Sector','sector'],['Dirección','calle'],['Localidad','localidad'],['Provincia','provincia'],['CP','cp'],['Contacto','contactoNombre'],['Cargo','contactoCargo'],['Mail','contactoMail'],['Teléfono','contactoTel'],['Condición de pago','pago'],['Descuento','descuento'],['Vendedor','vendedor'],['Etiquetas','tags'],['Notas','notas']];
+  const q=v=>{const s=(v==null?'':Array.isArray(v)?v.join(', '):String(v)).replace(/"/g,'""');return /[";\n,]/.test(s)?'"'+s+'"':s;};
+  // teléfonos y CUIT como texto (si no, Excel les saca el 0 o los pasa a notación científica)
+  const comoTexto=v=>{const s=String(v==null?'':v).trim();return s?'="'+s.replace(/"/g,'')+'"':'';};
+  const celda=(c,k)=>{
+    if(k==='contactoTel'||k==='cuit'||k==='cp')return comoTexto(c[k]);
+    if(k==='descuento')return c[k]?String(c[k]).replace('.',','):'';
+    return q(c[k]);
+  };
+  const csv='﻿'+[cols.map(c=>c[0]).join(';')].concat(arr.map(c=>cols.map(k=>celda(c,k[1])).join(';'))).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;
+  a.download='Clientes_BM_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast(`✓ ${arr.length} clientes exportados a Excel`);
+}
+
 // EXPORTAR / IMPORTAR
 function exportarClientes(){
   const arr=cargarClientes();
@@ -16230,18 +16732,23 @@ function importarClientes(){
   input.accept='.json,.csv,.txt';
   input.onchange=async(e)=>{
     const f=e.target.files[0];if(!f)return;
-    const text=await f.text();
+    // v37: los CSV que guarda Excel en Windows no vienen en UTF-8: si aparecen signos raros, se relee como Windows-1252
+    const buf=await f.arrayBuffer();
+    let text=new TextDecoder('utf-8').decode(buf);
+    if(text.includes('�')){try{text=new TextDecoder('windows-1252').decode(buf);}catch(x){}}
+    text=text.replace(/^﻿/,'');
     let nuevos=[];
     try{
       const parsed=JSON.parse(text);
       if(!Array.isArray(parsed)){showToast('El archivo JSON debe ser un array de clientes','#ef4444');return;}
       nuevos=parsed;
     }catch(err){
-      // Try CSV
-      const lines=text.split(/\r?\n/).filter(l=>l.trim());
-      if(lines.length<2){showToast('Formato no reconocido (esperado JSON o CSV)','#ef4444');return;}
-      const sep=lines[0].includes(';')?';':',';
-      const headers=lines[0].split(sep).map(h=>h.trim().toLowerCase().replace(/[^a-z0-9]/g,''));
+      // CSV (v37: respeta comillas, así "Av. Siempre Viva 123, Salta" no corre las columnas)
+      const filas=_parsearCSV(text);
+      if(filas.length<2){showToast('Formato no reconocido (esperado JSON o CSV)','#ef4444');return;}
+      // v37: los títulos se comparan sin tildes ("Razón social", "Teléfono", "Dirección")
+      const headers=filas[0].map(h=>String(h).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,''));
+      const lines=filas.slice(1).filter(r=>r.some(c=>String(c).trim()));
       const mapKey={
         razonsocial:'razon',razon:'razon',nombre:'razon',cliente:'razon',
         fantasia:'fantasia',nombredefantasia:'fantasia',
@@ -16257,14 +16764,22 @@ function importarClientes(){
         descuento:'descuento',
         pago:'pago',condiciondepago:'pago',condicion:'pago',
         notas:'notas',observaciones:'notas',
+        // v37: las columnas que genera "⬇ Excel", para poder volver a importarlo
+        iva:'iva',condicioniva:'iva',cargo:'contactoCargo',etiquetas:'tags',vendedor:'vendedor',domicilio:'calle',
       };
-      lines.slice(1).forEach(l=>{
-        const vals=l.split(sep).map(v=>v.trim().replace(/^"|"$/g,''));
+      lines.forEach(r=>{
+        const vals=r.map(v=>String(v).trim());
         const obj={id:'cli_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),creado:new Date().toISOString(),actualizado:new Date().toISOString(),iva:'RI',sector:'Otros'};
         headers.forEach((h,i)=>{
-          const k=mapKey[h];if(k){obj[k]=vals[i]||'';}
+          // ="0381..." (como lo exporta "⬇ Excel") → 0381...
+          // ="0381..." (como lo exporta "⬇ Excel"; el lector de CSV ya le sacó las comillas) → 0381...
+          const k=mapKey[h];if(k){obj[k]=String(vals[i]||'').replace(/^="?(.*?)"?$/,'$1').replace(/^=/,'');}
         });
-        if(obj.descuento)obj.descuento=parseFloat(obj.descuento)||0;
+        if(obj.descuento)obj.descuento=parseFloat(String(obj.descuento).replace(',','.'))||0;
+        // IVA: solo valores conocidos; si viene vacío o raro, queda Responsable Inscripto
+        {const iv=String(obj.iva||'').trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[.\s]/g,'');
+         obj.iva=/MONO/.test(iv)?'MON':/EXENT|^EXE?$/.test(iv)?'EXE':/CONSUM|^CF$/.test(iv)?'CF':'RI';}
+        if(typeof obj.tags==='string')obj.tags=obj.tags.split(',').map(t=>t.trim()).filter(Boolean);
         if(obj.razon)nuevos.push(obj);
       });
     }
@@ -16320,7 +16835,7 @@ function actualizarMobileFab(){
   const sub=carrito.reduce((s,it)=>s+lineaTotal(it),0);
   const dp=parseFloat(document.getElementById('descuento').value)||0;
   const neto=sub*(1-dp/100);
-  const finalTotal=neto*1.21;
+  const finalTotal=_totales(carrito,dp).total;
   count.textContent=carrito.length;
   total.textContent=monedaSimbolo()+fmt(finalTotal);
 }
@@ -17090,6 +17605,7 @@ async function syncCall(action,extra){
 }
 
 function syncHistId(h){
+  if(h&&h._key)return String(h._key);   // v37: copia guardada aparte por la planilla (mismo número, otro cliente)
   const u=(h.vendedorUser||(h.vendedorData&&h.vendedorData.user)||(USUARIOS.find(x=>x.nombre===h.vendedor)||{}).user||(usuarioActivo&&usuarioActivo.user)||'').toLowerCase();
   return u+'|'+h.nro;
 }
@@ -17278,7 +17794,7 @@ function _keyBorrador(){return usuarioActivo?'bm_borrador::'+String(usuarioActiv
 function _snapshotBorrador(){
   return {v:1,ts:Date.now(),
     carrito:carrito.map(it=>{const o={...it};delete o._sinTC;delete o._notaAbierta;return o;}),
-    nro:nroPresupuesto,nroEmpresa:nroEmpresa,
+    nro:nroPresupuesto,nroEmpresa:nroEmpresa,nroCliente:nroCliente,renombrado:_nroRenombrado,cargada:_cargada,
     cliente:_val('cliente-nombre'),clienteId:(clienteSeleccionado&&clienteSeleccionado.id)||null,
     pago:_val('pago-cliente'),dp:(document.getElementById('descuento')||{}).value||'0',
     empresa:(document.getElementById('select-empresa')||{}).value||'mitre',
@@ -17289,6 +17805,8 @@ function _aplicarSnapshot(s){
   const set=(id,v)=>{const e=document.getElementById(id);if(e&&v!=null)e.value=v;};
   carrito=(s.carrito||[]).map(it=>_normItem({...it},s.moneda||'ARS'));
   nroPresupuesto=s.nro||generarNro();nroEmpresa=s.nroEmpresa||null;
+  nroCliente=(s.nroCliente!=null)?s.nroCliente:(esNroProvisorio(nroPresupuesto)?null:(s.cliente||''));
+  _nroRenombrado=!!s.renombrado;_cargada=s.cargada||null;
   const cli=s.clienteId?cargarClientes().find(c=>c.id===s.clienteId):null;
   if(cli)aplicarClienteACotizador(cli);
   else{clienteSeleccionado=null;const info=document.getElementById('cliente-loaded-info');if(info)info.classList.remove('show');}
