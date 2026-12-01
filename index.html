@@ -14614,7 +14614,7 @@ let tcManual=null;
 try{const t=JSON.parse(localStorage.getItem('bm_tc_manual')||'null');if(t&&t.fecha===_hoyStr()&&t.v>0)tcManual=Number(t.v);}catch(e){}
 function tcActual(){return tcManual||cotizacionUSD||0;}
 // v37: de dónde salió el dólar automático ('divisa' o 'mayorista' si falló el divisa)
-var cotizacionFuente='divisa',cotizacionHora='';
+var cotizacionFuente='divisa',cotizacionHora='',cotizacionFecha='',cotizacionVieja=false;
 function tcFuente(){return tcManual?'cargado a mano':(cotizacionFuente==='mayorista'?'mayorista (respaldo)':'divisa BNA venta');}
 function convertir(v,de,a){
   v=Number(v)||0;if(!de||de===a)return v;
@@ -14634,7 +14634,7 @@ function configurarTC(){
 }
 function actualizarChipTC(){
   const lab=document.querySelector('#dolar-chip .dolar-label');
-  if(lab)lab.textContent=tcManual?'💵 USD (manual)':(cotizacionFuente==='mayorista'?'💵 USD Mayorista (respaldo)':'💵 USD Divisa BNA');
+  if(lab)lab.textContent=tcManual?'💵 USD (manual)':(cotizacionFuente==='mayorista'?'💵 USD Mayorista (respaldo)':'💵 USD Divisa BNA'+(cotizacionFecha?' '+cotizacionFecha.slice(0,5):'')+(cotizacionVieja?' ⚠':''));
   const val=document.getElementById('dolar-val');
   if(val&&tcManual)val.textContent='$'+fmt(tcManual);
 }
@@ -15700,27 +15700,28 @@ async function fetchDolarBNA(){
   const valEl=document.getElementById('dolar-val');
   const compraEl=document.getElementById('dolar-compra');
   const ventaEl=document.getElementById('dolar-venta');
-  // Intentamos primero con el endpoint de divisa de Ámbito (dólar divisa BNA)
-  // y como fallback el endpoint /v1/dolares filtrando casa "divisa"
-  const endpoints=[
-    'https://dolarapi.com/v1/ambito/dolares/divisa',
-    'https://dolarapi.com/v1/dolares/mayorista'
-  ];
+  // v38: DÓLAR DIVISA BNA (venta), leído por la planilla de la tabla "Cotización Divisas" de bna.com.ar
+  // (el navegador no puede leer la web del banco directamente). El servicio que se usaba antes
+  // (dolarapi "ambito/divisa") dejó de existir. Si la planilla no responde: mayorista, avisando.
   let data=null,fuente='divisa';
-  for(const url of endpoints){
+  if(typeof syncOn==='function'&&syncOn()){
     try{
-      const r=await fetch(url);
-      if(!r.ok) continue;
-      data=await r.json();
-      // Si vino como array, buscar casa divisa o nacion
-      if(Array.isArray(data)){
-        data=data.find(x=>x.casa==='divisa'||x.casa==='nacion')||data[0];
-      }
-      // v37: se recuerda de dónde salió (antes decía "Divisa BNA" aunque fuera el mayorista)
-      if(data&&data.venta!=null){fuente=url.includes('mayorista')?'mayorista':'divisa';break;}
-    }catch(e){continue;}
+      const j=await Promise.race([syncCall('dolar'),new Promise((_,rej)=>setTimeout(()=>rej(new Error('tiempo')),25000))]);
+      if(j&&j.venta>0){data=j;fuente='divisa';}
+    }catch(e){}
   }
-  if(data&&data.venta!=null){cotizacionFuente=fuente;cotizacionHora=new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});}
+  if(!data){
+    try{
+      const r=await fetch('https://dolarapi.com/v1/dolares/mayorista');
+      if(r.ok){const d=await r.json();if(d&&d.venta!=null){data=d;fuente='mayorista';}}
+    }catch(e){}
+  }
+  if(data&&data.venta!=null){
+    cotizacionFuente=fuente;
+    cotizacionHora=new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+    cotizacionFecha=(fuente==='divisa'&&data.fecha)?String(data.fecha):'';
+    cotizacionVieja=!!data.desactualizado;
+  }
   if(data&&data.venta!=null){
     const fmt=v=>`$${Number(v).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
     const compra=data.compra!=null?fmt(data.compra):'—';
@@ -15729,7 +15730,10 @@ async function fetchDolarBNA(){
     compraEl.textContent=`Compra: ${compra}`;
     ventaEl.textContent=`Venta: ${venta}`;
     chip.classList.remove('loading');
-    chip.title=(cotizacionFuente==='mayorista'?'Dólar MAYORISTA (respaldo: no respondió el divisa BNA)':'Dólar Divisa BNA')+` — Actualizado ${cotizacionHora}`;
+    chip.title=(cotizacionFuente==='mayorista'
+      ?'Dólar MAYORISTA (respaldo: no se pudo leer el divisa del BNA)'
+      :'Dólar DIVISA Banco Nación (venta)'+(cotizacionFecha?' — cotización del '+cotizacionFecha:'')+(cotizacionVieja?' — último valor conocido: el BNA no respondió':''))
+      +` — consultado ${cotizacionHora} · Clic para fijar un tipo de cambio a mano`;
     const nuevoTC=Number(data.venta)||0;
     const cambio=nuevoTC!==cotizacionUSD;
     cotizacionUSD=nuevoTC;
