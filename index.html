@@ -15703,8 +15703,9 @@ async function fetchDolarBNA(){
   // v38: DÓLAR DIVISA BNA (venta), leído por la planilla de la tabla "Cotización Divisas" de bna.com.ar
   // (el navegador no puede leer la web del banco directamente). El servicio que se usaba antes
   // (dolarapi "ambito/divisa") dejó de existir. Si la planilla no responde: mayorista, avisando.
-  let data=null,fuente='divisa';
-  if(typeof syncOn==='function'&&syncOn()){
+  let data=null,fuente='divisa',usarPlanilla=false;
+  try{usarPlanilla=typeof syncOn==='function'&&syncOn();}catch(e){}
+  if(usarPlanilla){
     try{
       const j=await Promise.race([syncCall('dolar'),new Promise((_,rej)=>setTimeout(()=>rej(new Error('tiempo')),25000))]);
       if(j&&j.venta>0){data=j;fuente='divisa';}
@@ -15757,7 +15758,9 @@ async function fetchDolarBNA(){
     chip.title='No se pudo obtener la cotización';
   }
 }
-fetchDolarBNA();
+// Se llama recién cuando terminó de cargar todo el script: la URL de la planilla (SYNC_URL_DEFAULT)
+// se define más abajo y antes de eso no se puede usar.
+setTimeout(fetchDolarBNA,0);
 setInterval(fetchDolarBNA,5*60*1000); // refresca cada 5 min
 
 // ─── PEGAR LISTA DEL CLIENTE ──────────────────────────────
@@ -17602,7 +17605,7 @@ async function syncCall(action,extra){
   if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();
   if(!j.ok){
-    if(j.relogin&&action!=='login')sesionVencida();
+    if(j.relogin&&action!=='login'&&action!=='dolar')sesionVencida();   // el dólar no pide pase: nunca abre el login
     throw new Error(j.error||'error');
   }
   return j;
