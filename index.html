@@ -16891,7 +16891,7 @@ function configurarTC(){
 }
 function actualizarChipTC(){
   const lab=document.querySelector('#dolar-chip .dolar-label');
-  if(lab)lab.textContent=tcManual?'💵 USD (manual)':(cotizacionFuente==='mayorista'?'💵 USD Mayorista (respaldo)':'💵 USD Divisa BNA'+(cotizacionFecha?' '+cotizacionFecha.slice(0,5):'')+(cotizacionVieja?' ⚠':''));
+  if(lab)lab.textContent=tcManual?'💵 USD (manual)':(cotizacionFuente==='mayorista'?'💵 USD Mayorista (respaldo)':'💵 USD Divisa BNA'+(cotizacionFecha?' '+cotizacionFecha.split('/').slice(0,2).map(x=>x.trim().padStart(2,'0')).join('/'):'')+(cotizacionVieja?' ⚠':''));
   const val=document.getElementById('dolar-val');
   if(val&&tcManual)val.textContent='$'+fmt(tcManual);
 }
